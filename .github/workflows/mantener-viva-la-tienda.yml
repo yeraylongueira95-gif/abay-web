@@ -46,7 +46,10 @@ jobs:
           for intento in 1 2 3 4; do
             codigo=$(curl -s -o respuesta.json -w '%{http_code}' --max-time 45 "$API" || echo 000)
             echo "Intento $intento → HTTP $codigo"
-            if [ "$codigo" = "200" ] && grep -q '"ok":true' respuesta.json; then
+            # No basta con que conteste: tiene que traer productos de verdad.
+            # Un catálogo vacío significa que la base de datos no está al otro
+            # lado, aunque la respuesta parezca correcta.
+            if [ "$codigo" = "200" ] && grep -q '"ok":true' respuesta.json && grep -q '"nombre":"' respuesta.json; then
               echo "La tienda responde. Productos encontrados:"
               grep -o '"nombre":"[^"]*"' respuesta.json | sed 's/"nombre":"/  - /; s/"$//'
               exit 0

@@ -208,11 +208,28 @@ async function catalogo(cab: HeadersInit) {
     { auth: { persistSession: false } },
   );
 
-  const [{ data: productos }, { data: stock }, { data: ajustes }] = await Promise.all([
+  const [resProd, resStock, resAjustes] = await Promise.all([
     db.from("tienda_producto").select("id, nombre, precio_cent").eq("activo", true),
     db.from("tienda_stock").select("producto_id, talla, unidades"),
     db.from("tienda_ajuste").select("clave, valor"),
   ]);
+
+  //  Si la base de datos no contesta (por ejemplo mientras el proyecto está
+  //  despertando de una pausa), hay que decirlo. Antes se devolvía un catálogo
+  //  vacío con ok:true, que la web interpretaba como "no queda nada en venta"
+  //  y la vigilancia diaria daba por bueno. Un fallo tiene que parecer un fallo.
+  const fallo = resProd.error ?? resStock.error ?? resAjustes.error;
+  const productos = resProd.data;
+  const stock = resStock.data;
+  const ajustes = resAjustes.data;
+
+  if (fallo || !productos || productos.length === 0) {
+    return json({
+      ok: false,
+      error: "La tienda no está disponible ahora mismo. Vuelve a intentarlo en unos minutos.",
+      detalle: fallo?.message ?? "el catálogo ha venido vacío",
+    }, 503, { ...cab, "cache-control": "no-store" });
+  }
 
   const ajuste = (k: string) => ajustes?.find((a) => a.clave === k)?.valor ?? null;
   const envio = ajuste("envio_cent");
