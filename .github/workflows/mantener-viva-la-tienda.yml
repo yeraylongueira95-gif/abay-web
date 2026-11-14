@@ -1,0 +1,60 @@
+# ---------------------------------------------------------------------------
+#  Mantiene despierto el proyecto de Supabase de la tienda.
+#
+#  El plan gratuito de Supabase pausa un proyecto cuando pasa una semana sin
+#  recibir peticiones. Si eso ocurre con la tienda encendida, los clientes se
+#  encuentran el carrito roto sin que nadie se entere. Este trabajo le hace una
+#  visita cada día: con eso nunca llega a la semana de silencio.
+#
+#  La dirección que consulta es la misma que usa la web para leer el catálogo,
+#  así que es pública y aquí no hay ninguna clave. Si la consulta falla, el
+#  trabajo termina en error y GitHub manda un correo: sirve también de aviso
+#  de que la tienda se ha caído.
+#
+#  Para lanzarlo a mano: pestaña Actions del repositorio → este trabajo →
+#  "Run workflow".
+# ---------------------------------------------------------------------------
+name: Mantener viva la tienda
+
+on:
+  schedule:
+    # Todos los días a las 09:17 UTC (10:17 en España en invierno, 11:17 en verano).
+    # Se usa un minuto raro a propósito: GitHub va con retraso en las horas en punto.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+# Si por lo que sea se solapan dos ejecuciones, que se quede solo la última.
+concurrency:
+  group: mantener-viva-la-tienda
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  visitar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pedir el catálogo a Supabase
+        env:
+          API: https://gqwacqkyvecuojkfgxiq.supabase.co/functions/v1/crear-pedido
+        run: |
+          set -u
+          # Hasta 4 intentos, esperando cada vez un poco más. Un proyecto recién
+          # despertado puede tardar unos segundos en contestar.
+          for intento in 1 2 3 4; do
+            codigo=$(curl -s -o respuesta.json -w '%{http_code}' --max-time 45 "$API" || echo 000)
+            echo "Intento $intento → HTTP $codigo"
+            if [ "$codigo" = "200" ] && grep -q '"ok":true' respuesta.json; then
+              echo "La tienda responde. Productos encontrados:"
+              grep -o '"nombre":"[^"]*"' respuesta.json | sed 's/"nombre":"/  - /; s/"$//'
+              exit 0
+            fi
+            sleep $((intento * 15))
+          done
+
+          echo "::error::La tienda no responde. Puede que el proyecto de Supabase esté pausado o caído."
+          echo "Última respuesta recibida:"
+          head -c 500 respuesta.json || true
+          exit 1
