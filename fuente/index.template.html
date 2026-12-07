@@ -305,6 +305,25 @@ body.scrolled #scrollCue{opacity:0;pointer-events:none}
 .gbar .btns{display:flex;gap:10px;flex-wrap:wrap}
 .gbar .cta{padding:12px 20px}
 .gbar .cta svg{width:12px;height:12px}
+/* tira de reseñas de Google: se arrastra de lado, y al final el enlace a todas */
+.res{margin-top:clamp(42px,5vw,72px)}
+.res-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:14px}
+.res-head .k{display:flex;align-items:center;gap:11px;font-family:var(--fm);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--stone-dim)}
+.res-head .k svg{width:15px;height:15px;flex:none}
+.res-head .k b{color:var(--amber);font-weight:400}
+#resenas{display:flex;gap:1px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-webkit-overflow-scrolling:touch;background:var(--line);border:1px solid var(--line)}
+#resenas::-webkit-scrollbar{display:none}
+.resena{flex:none;width:clamp(250px,25vw,330px);scroll-snap-align:start;background:var(--ink);padding:26px 24px 24px;display:flex;flex-direction:column;transition:background .5s ease}
+.resena:hover{background:var(--coal)}
+.resena .est{display:flex;gap:3px;color:var(--amber)}
+.resena .est svg{width:11px;height:11px;fill:currentColor}
+.resena p{margin-top:15px;font-weight:300;font-size:15px;line-height:1.62;color:var(--bone)}
+.resena .n{margin-top:auto;padding-top:20px;font-family:var(--fm);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--stone-dim)}
+a.resena.todas{justify-content:center;align-items:flex-start;gap:14px;text-decoration:none;color:var(--bone);width:clamp(190px,17vw,230px)}
+a.resena.todas b{font-weight:300;font-size:17px;line-height:1.4}
+a.resena.todas span{display:inline-flex;align-items:center;gap:9px;font-family:var(--fm);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--amber)}
+a.resena.todas svg{width:11px;height:11px}
+a.resena.todas:hover span{color:var(--bone)}
 @media(max-width:900px){.co-grid{grid-template-columns:1fr}.co-photo{aspect-ratio:16/11}}
 @media(max-width:560px){.testi{padding:26px 22px}.gbar{flex-direction:column;align-items:flex-start}}
 
@@ -762,6 +781,49 @@ __HEROHTML__
     </div>
     <figure class="co-photo rv d1">{{pic:dscf4981|Entrenador de ABAY trabajando con un deportista|(max-width:900px) 100vw, 55vw}}</figure>
   </div>
+
+  <!-- Reseñas copiadas tal cual de la ficha de Google. No se tocan: si alguien
+       escribe una nueva y quiere verse aquí, se añade a mano. -->
+  <div class="res rv">
+    <div class="res-head">
+      <span class="k"><svg aria-hidden="true"><use href="#goog"/></svg><b>5,0</b> en Google · 19 opiniones</span>
+      <div class="galnav">
+        <button type="button" id="rPrev" aria-label="Reseñas anteriores"><svg style="transform:scaleX(-1)" aria-hidden="true"><use href="#arr"/></svg></button>
+        <button type="button" id="rNext" aria-label="Más reseñas"><svg aria-hidden="true"><use href="#arr"/></svg></button>
+      </div>
+    </div>
+    <div id="resenas" aria-label="Reseñas de clientes en Google">
+      <article class="resena">
+        <span class="est" aria-label="5 de 5 estrellas"><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg></span>
+        <p>Gente seria y profesional, en un local amplio, totalmente reformado y con material nuevo y de calidad. Si buscas un trato amable y cercano, que te ayude a pasar un rato agradable y a ponerte en forma en base a tus objetivos, este es tu sitio.</p>
+        <span class="n">Rafael Diaz Lado</span>
+      </article>
+      <article class="resena">
+        <span class="est" aria-label="5 de 5 estrellas"><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg></span>
+        <p>Lugar idóneo para la actividad funcional. Profesionales con amplios conocimientos y muy implicados en su trabajo. Instalación de gran dimensión en donde no falta de nada. Los vestuarios muy limpios.</p>
+        <span class="n">Xavier Viña Fraga</span>
+      </article>
+      <article class="resena">
+        <span class="est" aria-label="5 de 5 estrellas"><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg></span>
+        <p>Sitio top para entrenar!! Buen ambiente, las instalaciones cuidadas al detalle y gente muy profesional (además la zona está súper bien conectada)</p>
+        <span class="n">Miguel López Pousa</span>
+      </article>
+      <article class="resena">
+        <span class="est" aria-label="5 de 5 estrellas"><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg></span>
+        <p>Buenos profesionales, material de todo tipo en buen estado y comodidad a la hora de cuadrar horarios. Todo ideal para conseguir tus metas, muy recomendable!!!</p>
+        <span class="n">Agus Avila</span>
+      </article>
+      <article class="resena">
+        <span class="est" aria-label="5 de 5 estrellas"><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg><svg aria-hidden="true"><use href="#star"/></svg></span>
+        <p>Las instalaciones están genial y el personal inmejorable! No hay mejor sitio para entrenar y cuidarse</p>
+        <span class="n">paloma sueiro vazquez</span>
+      </article>
+      <a class="resena todas" id="todasRes" href="#" target="_blank" rel="noopener">
+        <b>Léelas todas<br>en Google.</b>
+        <span>Ver las 19 <svg aria-hidden="true"><use href="#ext"/></svg></span>
+      </a>
+    </div>
+  </div>
 </section>
 
 <!-- ================= TIENDA ================= -->
@@ -1026,6 +1088,7 @@ document.querySelectorAll('.js-wa').forEach(function(a){
 var maps = "https://maps.google.com/?cid=8503096604516644059";
 $('#verRes').href = DATOS.googleResenas || maps;
 $('#escRes').href = DATOS.googleEscribir || DATOS.googleResenas || maps;
+$('#todasRes').href = DATOS.googleResenas || maps;
 
 /* ---------- cinta ---------- */
 var AREAS = ["Personal","Funcional","Rendimiento","Salud"];
@@ -1132,6 +1195,14 @@ gPrev.addEventListener('click', function(){ gal.scrollBy({left:-step()*2}); });
 gNext.addEventListener('click', function(){ gal.scrollBy({left: step()*2}); });
 var upd = function(){ gPrev.disabled = gal.scrollLeft < 4; gNext.disabled = gal.scrollLeft + gal.clientWidth > gal.scrollWidth - 4; };
 gal.addEventListener('scroll', upd, {passive:true}); addEventListener('resize', upd); upd();
+
+/* las flechas de la tira de reseñas, igual que las de la galería */
+var res = $('#resenas'), rPrev = $('#rPrev'), rNext = $('#rNext');
+var rPaso = function(){ return res.firstElementChild.getBoundingClientRect().width + 1; };
+rPrev.addEventListener('click', function(){ res.scrollBy({left:-rPaso()}); });
+rNext.addEventListener('click', function(){ res.scrollBy({left: rPaso()}); });
+var rUpd = function(){ rPrev.disabled = res.scrollLeft < 4; rNext.disabled = res.scrollLeft + res.clientWidth > res.scrollWidth - 4; };
+res.addEventListener('scroll', rUpd, {passive:true}); addEventListener('resize', rUpd); rUpd();
 
 var lb = $('#lb'), lbImg = lb.querySelector('img'), cur = 0, lastFocus = null;
 function big(i){ var im = items[i].querySelector('img'); return (im.currentSrc || im.src).replace('-600.', '-1100.'); }
