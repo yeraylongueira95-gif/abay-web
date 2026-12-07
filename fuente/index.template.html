@@ -545,6 +545,8 @@ body.car-open #carrito{transform:none}
 .opt .et{font-size:14.5px}
 .opt .sub{display:block;color:var(--stone);font-size:12.5px;margin-top:3px;line-height:1.45}
 .opt[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.opt.sola{cursor:default}
+.opt.sola:hover{border-color:rgba(243,239,231,.16)}
 .campos{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .campos label{display:flex;flex-direction:column;gap:6px;font-family:var(--fm);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--stone-dim)}
 .campos label.ancho{grid-column:1 / -1}
@@ -883,7 +885,7 @@ __HEROHTML__
   </div>
 
   <p class="legales">
-    <span>Precios con IVA · Recogida gratis en el centro · Envío a domicilio</span>
+    <span>Precios con IVA · Recogida gratis en el centro</span>
     <a href="/condiciones/">Condiciones de compra</a>
     <a href="/desistimiento/">Devoluciones en 14 días</a>
   </p>
@@ -900,7 +902,6 @@ __HEROHTML__
 
   <p class="ti-nota rv">
     <span><svg aria-hidden="true"><use href="#spk"/></svg>Recogida en el centro, en Monte Alto.</span>
-    <span><svg aria-hidden="true"><use href="#spk"/></svg>Envío a domicilio: lo concretamos por WhatsApp.</span>
     <span><svg aria-hidden="true"><use href="#spk"/></svg>Pago al recoger o por Bizum.</span>
   </p>
 </section>
@@ -968,14 +969,13 @@ __HEROHTML__
 
     <div class="car-bloque solo-cesta" id="carEntrega">
       <p class="tit">Cómo lo recibes</p>
-      <label class="opt">
-        <input type="radio" name="entrega" value="recogida" checked>
+      <!-- De momento solo recogida en el centro: no hay envío a domicilio.
+           Para volver a ofrecerlo hay que poner aquí las dos opciones como
+           radios (value="recogida" y value="envio") y rellenar envio_cent en
+           tienda_ajuste; el resto del carrito y el backend ya lo soportan. -->
+      <p class="opt sola">
         <span class="et">Recoger en el centro<span class="sub">C/ Pedro Galán Calvete, 9. Te avisamos cuando esté listo. Gratis.</span></span>
-      </label>
-      <label class="opt" id="optEnvio" aria-disabled="true">
-        <input type="radio" name="entrega" value="envio" disabled>
-        <span class="et">Envío a domicilio<span class="sub" id="envioSub">Escríbenos por WhatsApp y te decimos el coste.</span></span>
-      </label>
+      </p>
     </div>
 
     <div class="car-bloque solo-datos">
@@ -987,6 +987,7 @@ __HEROHTML__
       </div>
     </div>
 
+    <!-- Oculto mientras no haya envío. Lo vuelve a mostrar pintarCesta(). -->
     <div class="car-bloque solo-datos" id="carDir" hidden>
       <p class="tit">Dirección de envío</p>
       <div class="campos">
@@ -1553,13 +1554,8 @@ function cargarCatalogo(){
       CAT = d;
       document.body.classList.add('tienda-viva');
       document.querySelectorAll('.prod').forEach(function(c){ if(c.__stock) c.__stock(); });
-      if(d.envio_cent != null){
-        var opt = $('#optEnvio');
-        opt.setAttribute('aria-disabled','false');
-        opt.querySelector('input').disabled = false;
-        $('#envioSub').textContent = (d.envio_texto || 'Envío a domicilio') + ' · ' + euros(d.envio_cent);
-        $('#carEnvioEt').textContent = 'Envío';
-      }
+      /* El envío está apagado en la web a propósito: aunque la base de datos
+         traiga d.envio_cent, aquí no se activa ninguna opción de envío. */
       /* fuera de la cesta lo que ya no exista o se haya agotado */
       CESTA = CESTA.filter(function(l){
         if(!d.productos[l.id]) return false;

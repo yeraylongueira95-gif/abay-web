@@ -153,7 +153,7 @@ CONTRA = P(f"""<p class="k">Tienda</p>
 </ul>
 
 <h2>2. Productos y precios</h2>
-<p>Los precios que ves en la tienda están <strong>en euros y con el IVA incluido</strong>. No incluyen los gastos de envío, que se indican aparte y se te confirman antes de que pagues. Antes de cerrar el pedido siempre sabrás el total exacto: producto, talla, envío e importe final.</p>
+<p>Los precios que ves en la tienda están <strong>en euros y con el IVA incluido</strong>. De momento los pedidos se recogen en el centro, así que no hay gastos de envío. Antes de cerrar el pedido siempre sabrás el total exacto: producto, talla e importe final.</p>
 <p>Las fotografías son orientativas. El tono de la prenda puede variar ligeramente según la pantalla.</p>
 <p>Las camisetas se venden en tallas XS a XXL y las unidades son limitadas. Si una talla se agota después de que hagas el pedido te avisamos y puedes elegir otra talla o que te devolvamos el dinero.</p>
 
@@ -166,8 +166,8 @@ CONTRA = P(f"""<p class="k">Tienda</p>
 
 <h2>5. Envíos y entrega</h2>
 <p><strong>Recogida en el centro:</strong> gratuita. Te avisamos cuando esté listo y lo recoges en C/ Pedro Galán Calvete, 9.</p>
-<p><strong>Envío a domicilio:</strong> [zonas de envío] por [importe de los gastos de envío]. Plazo estimado de entrega: [plazo] días laborables desde que se confirma el pago.</p>
-<p>Si el pedido se retrasa por encima de ese plazo te informamos y puedes cancelarlo y recuperar el dinero. Revisa el paquete al recibirlo: si llega dañado, dínoslo lo antes posible y nos encargamos.</p>
+<p><strong>Envío a domicilio:</strong> de momento no hacemos envíos. La única forma de entrega es la recogida en el centro. Cuando habilitemos el envío lo indicaremos aquí con las zonas, el importe y el plazo.</p>
+<p>Te avisamos en cuanto el pedido esté listo para recoger. Normalmente lo tienes disponible en pocos días laborables desde que se confirma el pago; si se retrasa más de lo previsto te informamos y puedes cancelarlo y recuperar el dinero.</p>
 
 <h2>6. Derecho de desistimiento</h2>
 <p>Si eres consumidor, tienes <strong>14 días naturales</strong> para devolver el producto sin dar ninguna explicación. El plazo cuenta desde el día en que recibes el pedido.</p>
@@ -177,7 +177,7 @@ CONTRA = P(f"""<p class="k">Tienda</p>
 <p>El producto debe volver completo, sin usar más de lo necesario para probarlo y con sus etiquetas. No hay derecho de desistimiento en los servicios ya prestados en su totalidad con tu consentimiento previo expreso (por ejemplo, una sesión de entrenamiento o de fisioterapia ya realizada), tal y como prevé el artículo 103 del texto refundido de la Ley General para la Defensa de los Consumidores y Usuarios.</p>
 
 <h2>7. Cambios de talla</h2>
-<p>Si la talla no te va, escríbenos dentro de los 14 días y te la cambiamos por otra si hay stock. El cambio en el centro es gratuito; si hay que enviarlo, se aplican los gastos de envío del nuevo pedido.</p>
+<p>Si la talla no te va, escríbenos dentro de los 14 días y te la cambiamos por otra si hay stock. El cambio se hace en el centro y es gratuito.</p>
 
 <h2>8. Garantía</h2>
 <p>Los productos tienen la garantía legal de <strong>tres años</strong> por falta de conformidad prevista en el artículo 120 del texto refundido de la Ley General para la Defensa de los Consumidores y Usuarios. Si el producto sale defectuoso, escríbenos y lo reparamos, lo sustituimos o te devolvemos el dinero, según corresponda. No cubre el desgaste normal por el uso ni los daños por un lavado distinto al indicado en la etiqueta.</p>
@@ -281,7 +281,7 @@ def generar(out):
     w("aviso-legal/index.html", pagina("Aviso legal", "Aviso legal de ABAY Performance Center.", AVISO, "/aviso-legal/"))
     w("privacidad/index.html", pagina("Política de privacidad", "Política de privacidad de ABAY Performance Center.", PRIV, "/privacidad/"))
     w("cookies/index.html", pagina("Política de cookies", "Política de cookies de ABAY Performance Center.", COOK, "/cookies/"))
-    w("condiciones/index.html", pagina("Condiciones de contratación", "Condiciones de compra de la tienda de ABAY Performance Center: precios, envíos, desistimiento de 14 días, devoluciones, garantía y tarjeta regalo.", CONTRA, "/condiciones/"))
+    w("condiciones/index.html", pagina("Condiciones de contratación", "Condiciones de compra de la tienda de ABAY Performance Center: precios, recogida en el centro, desistimiento de 14 días, devoluciones, garantía y tarjeta regalo.", CONTRA, "/condiciones/"))
     w("pedido/gracias/index.html", pagina("Pago recibido", "Confirmación de un pedido de la tienda de ABAY Performance Center.", GRACIAS, "/pedido/gracias/", indexar=False, extra=GRACIAS_JS))
     w("pedido/error/index.html", pagina("El pago no se ha completado", "El pago del pedido no ha podido completarse.", ERROR, "/pedido/error/", indexar=False))
     w("desistimiento/index.html", pagina("Formulario de desistimiento", "Modelo de formulario para devolver un producto comprado a distancia en ABAY Performance Center dentro de los 14 días.", DESIST, "/desistimiento/"))
