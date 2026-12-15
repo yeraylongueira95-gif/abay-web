@@ -15,6 +15,10 @@ const ORIGENES = [
 
 const MAX_UNIDADES_PEDIDO = 10;
 const MAX_POR_LINEA = 5;
+//  Red de seguridad: los bonos nacen en la base con un precio de 1 céntimo
+//  mientras no se sepa el real. Nada de ABAY cuesta menos de 1 €, así que
+//  un precio por debajo de eso es un producto a medio configurar.
+const PRECIO_MINIMO_CENT = 100;
 
 function cors(origen: string | null) {
   const permitido = origen && ORIGENES.includes(origen) ? origen : ORIGENES[0];
@@ -97,14 +101,21 @@ Deno.serve(async (req) => {
     if (!Number.isInteger(unidades) || unidades < 1 || unidades > MAX_POR_LINEA) {
       return json({ error: "Cantidad no válida." }, 400, cab);
     }
-    const fila = stock.find((s) => s.producto_id === id && s.talla === talla);
-    if (!fila) return json({ error: `No tenemos la talla ${talla} de ${prod.nombre}.` }, 400, cab);
-    if (fila.unidades < unidades) {
-      return json({
-        error: fila.unidades === 0
-          ? `Se ha agotado la talla ${talla} de ${prod.nombre.toLowerCase()}.`
-          : `Solo quedan ${fila.unidades} de ${prod.nombre.toLowerCase()} en talla ${talla}.`,
-      }, 409, cab);
+    if (prod.precio_cent < PRECIO_MINIMO_CENT) {
+      console.error(`producto sin precio real: ${id} (${prod.precio_cent} cent)`);
+      return json({ error: "Hay un producto que todavía no está a la venta." }, 400, cab);
+    }
+    //  Los bonos no llevan stock: no hay fila que mirar ni nada que descontar.
+    if (!prod.ilimitado) {
+      const fila = stock.find((s) => s.producto_id === id && s.talla === talla);
+      if (!fila) return json({ error: `No tenemos la talla ${talla} de ${prod.nombre}.` }, 400, cab);
+      if (fila.unidades < unidades) {
+        return json({
+          error: fila.unidades === 0
+            ? `Se ha agotado la talla ${talla} de ${prod.nombre.toLowerCase()}.`
+            : `Solo quedan ${fila.unidades} de ${prod.nombre.toLowerCase()} en talla ${talla}.`,
+        }, 409, cab);
+      }
     }
     if (lineas.some((x) => x.producto_id === id && x.talla === talla)) {
       return json({ error: "El carrito tiene líneas repetidas." }, 400, cab);
@@ -209,7 +220,9 @@ async function catalogo(cab: HeadersInit) {
   );
 
   const [resProd, resStock, resAjustes] = await Promise.all([
-    db.from("tienda_producto").select("id, nombre, precio_cent").eq("activo", true),
+    db.from("tienda_producto")
+      .select("id, nombre, precio_cent, ilimitado, familia, servicio, sesiones, orden")
+      .eq("activo", true).gte("precio_cent", PRECIO_MINIMO_CENT).order("orden"),
     db.from("tienda_stock").select("producto_id, talla, unidades"),
     db.from("tienda_ajuste").select("clave, valor"),
   ]);
@@ -234,8 +247,20 @@ async function catalogo(cab: HeadersInit) {
   const ajuste = (k: string) => ajustes?.find((a) => a.clave === k)?.valor ?? null;
   const envio = ajuste("envio_cent");
 
-  const porId: Record<string, { nombre: string; precio_cent: number }> = {};
-  for (const p of productos ?? []) porId[p.id] = { nombre: p.nombre, precio_cent: p.precio_cent };
+  const porId: Record<string, {
+    nombre: string; precio_cent: number; ilimitado: boolean;
+    familia: string; servicio: string | null; sesiones: number | null;
+  }> = {};
+  for (const p of productos ?? []) {
+    porId[p.id] = {
+      nombre: p.nombre,
+      precio_cent: p.precio_cent,
+      ilimitado: p.ilimitado === true,
+      familia: p.familia ?? "ropa",
+      servicio: p.servicio ?? null,
+      sesiones: p.sesiones ?? null,
+    };
+  }
 
   const porTalla: Record<string, Record<string, number>> = {};
   for (const s of stock ?? []) {
@@ -248,6 +273,7 @@ async function catalogo(cab: HeadersInit) {
     abierto: ajuste("pedidos_abiertos") === "si",
     envio_cent: envio === null || envio === "" ? null : Number(envio),
     envio_texto: ajuste("envio_texto"),
+    bono_validez: ajuste("bono_validez"),
     productos: porId,
     stock: porTalla,
   }, 200, { ...cab, "cache-control": "public, max-age=30" });

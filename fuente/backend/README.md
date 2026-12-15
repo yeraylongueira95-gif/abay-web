@@ -80,7 +80,9 @@ Lo de abajo es lo mismo paso a paso, por si algo falla o se quiere hacer a mano.
 ### 1. Base de datos
 
 En el proyecto de Supabase → SQL Editor → pegar el contenido de
-`supabase/migrations/20261105120000_tienda.sql` y ejecutar.
+`supabase/migrations/20261105120000_tienda.sql` y ejecutar. Después, lo mismo
+con `supabase/migrations/20261215120000_bonos.sql` (bonos de sesiones para
+regalar).
 
 Las tablas quedan con RLS y **sin ninguna política**: solo las funciones del
 servidor (service_role) pueden leerlas. Desde el navegador no se ve nada.
@@ -159,6 +161,25 @@ propia, anulándola después desde la consola.
   `update tienda_ajuste set valor = '495' where clave = 'envio_cent';`
   (495 = 4,95 €) y poner también `envio_texto`.
 - `tienda_stock` para la tote bag está a 50 por poner algo: ajustar.
+- **Los bonos para regalar están sin precio y apagados.** Salen de la base con
+  `precio_cent = 1` y `activo = false`, así que no se ven en la web y no se
+  pueden comprar (la función rechaza cualquier producto de menos de 1 €).
+  Para ponerlos a la venta, uno a uno y con el precio real en céntimos:
+
+  ```sql
+  update tienda_producto set precio_cent = 4500, activo = true
+   where id = 'bono-personal-1';     -- 4500 = 45,00 €
+  ```
+
+  Los ids son `bono-<servicio>-<sesiones>`, con servicio en
+  `personal | funcional | rendimiento | salud` y sesiones en `1 | 5 | 10`.
+  Si el centro quiere otros packs (3 sesiones, mensualidades…), se añaden
+  filas nuevas con su `servicio`, `sesiones` y `orden`: la web los pinta sola,
+  no hay que tocar código.
+- **Validez del bono**: `tienda_ajuste.bono_validez` está vacío a propósito,
+  para no prometer un plazo que nadie ha confirmado. Cuando se sepa:
+  `update tienda_ajuste set valor = 'Validez de 12 meses desde la compra' where clave = 'bono_validez';`
+  y escribir lo mismo en el punto 9 de `/condiciones/`.
 - Para cerrar la tienda un rato:
   `update tienda_ajuste set valor = 'no' where clave = 'pedidos_abiertos';`
 

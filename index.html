@@ -523,6 +523,20 @@ body.nav-in #nav{opacity:1;transform:none;pointer-events:auto}
 .regalo .cta{margin-top:22px;align-self:flex-start;background:var(--fg);color:var(--paper);border-color:var(--fg);white-space:nowrap;font-size:11px;letter-spacing:.13em}
 .regalo .cta:hover{background:transparent;color:var(--fg)}
 .rg-txt{display:flex;flex-direction:column;align-items:flex-start}
+/* los packs para regalar: servicio arriba, sesiones debajo, precio y botón */
+.rg-packs{width:100%;margin-top:26px;display:none;flex-direction:column;gap:9px}
+body.bonos-vivos .rg-packs{display:flex}
+body.bonos-vivos .regalo .js-regalo{display:none}
+.rg-tit{margin:9px 0 0;font-family:var(--fm);font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+.rg-ops{display:flex;flex-wrap:wrap;gap:5px}
+.rg-ops button{background:none;border:1px solid rgba(12,15,18,.18);color:var(--muted);font-family:var(--fm);font-size:10.5px;letter-spacing:.06em;padding:10px 14px;cursor:pointer;transition:.25s}
+.rg-ops button:hover{border-color:var(--fg);color:var(--fg)}
+.rg-ops button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--paper)}
+.rg-precio{margin:16px 0 0;display:flex;align-items:baseline;gap:11px;flex-wrap:wrap}
+.rg-precio b{font-weight:300;font-size:clamp(26px,2.2vw,32px);letter-spacing:-.01em}
+.rg-precio span{font-family:var(--fm);font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--amber-dk)}
+.regalo .rg-packs .cta{margin-top:16px}
+.rg-nota{margin:14px 0 0;font-size:13px;line-height:1.55;color:var(--muted);max-width:40ch}
 @media(max-width:760px){.regalo{grid-template-columns:1fr;gap:24px}.regalo .cta{align-self:stretch;justify-content:center}}
 .ti-nota{margin-top:clamp(26px,4vh,40px);display:flex;gap:10px 28px;flex-wrap:wrap;color:var(--stone);font-size:14px;line-height:1.6}
 .ti-nota span{display:flex;align-items:center;gap:9px}
@@ -975,7 +989,21 @@ body.menu-open #waFab,body.lb-open #waFab{opacity:0;transform:translateY(16px) s
     <div class="rg-txt">
       <p class="eyebrow"><svg class="sp" aria-hidden="true"><use href="#spk"/></svg>Regala ABAY</p>
       <h3 id="t-regalo">Un regalo<br>que se usa.</h3>
-      <p class="txt">Tarjeta regalo en su estuche, con un espacio para poner a quién va dirigida. Bonos de sesiones de entrenamiento o de fisioterapia: cuéntanos para quién es y te decimos qué opciones hay.</p>
+      <p class="txt">Tarjeta regalo en su estuche, con un espacio para poner a quién va dirigida. Dentro, el bono de sesiones que elijas: entrenamiento personal, funcional, rendimiento o fisioterapia.</p>
+
+      <!-- Los packs los monta el JS con lo que venga del catálogo (los productos
+           de familia "bono"). Mientras no haya ninguno con precio y activo en la
+           base de datos, esto no aparece y se ve el botón de WhatsApp de siempre. -->
+      <div class="rg-packs" id="rgPacks">
+        <p class="rg-tit">Qué regalas</p>
+        <div class="rg-ops" id="rgServ" role="group" aria-label="Servicio que se regala"></div>
+        <p class="rg-tit">Cuántas sesiones</p>
+        <div class="rg-ops" id="rgSes" role="group" aria-label="Número de sesiones"></div>
+        <p class="rg-precio" id="rgPrecio"><b></b> <span>IVA incluido</span></p>
+        <button type="button" class="cta" id="rgAnadir"><svg aria-hidden="true"><use href="#i-bolsa"/></svg>Añadir al carrito</button>
+        <p class="rg-nota" id="rgNota">Se entrega en su estuche, para recogerlo en el centro.</p>
+      </div>
+
       <a class="cta js-regalo" href="#" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-wa"/></svg>Preguntar por los bonos</a>
     </div>
   </aside>
@@ -1950,7 +1978,11 @@ function leerCesta(){
 }
 function guardarCesta(){ try{ localStorage.setItem('abay-cesta', JSON.stringify(CESTA)); }catch(e){} }
 function hayStock(id, talla){
-  if(!CAT || !CAT.stock || !CAT.stock[id]) return 0;
+  if(!CAT) return 0;
+  /* los bonos no llevan control de unidades: nunca se agotan */
+  var p = CAT.productos && CAT.productos[id];
+  if(p && p.ilimitado) return 5;
+  if(!CAT.stock || !CAT.stock[id]) return 0;
   var n = CAT.stock[id][talla];
   return typeof n === 'number' ? n : 0;
 }
@@ -2017,6 +2049,70 @@ document.querySelectorAll('.prod').forEach(function(card){
   };
 });
 
+/* ----- bonos para regalar -----
+   Se monta con lo que mande el servidor: cada bono es un producto de la
+   familia "bono", con su servicio y su número de sesiones. Si el centro
+   añade o quita packs en la base de datos, esto cambia solo. Mientras no
+   haya ninguno a la venta, el bloque no aparece y queda el botón de
+   WhatsApp de siempre. */
+var bonosMontados = false;
+function montarBonos(){
+  /* el catálogo se puede recargar (p. ej. al agotarse una talla): esto se
+     monta una sola vez, para no duplicar el botón de añadir */
+  if(bonosMontados) return;
+  var caja = $('#rgPacks'); if(!caja || !CAT || !CAT.productos) return;
+
+  var porServicio = {}, orden = [];
+  Object.keys(CAT.productos).forEach(function(id){
+    var p = CAT.productos[id];
+    if(p.familia !== 'bono' || !p.servicio) return;
+    if(!porServicio[p.servicio]){
+      porServicio[p.servicio] = { etiqueta: p.nombre.split('·')[0].trim(), packs: [] };
+      orden.push(p.servicio);
+    }
+    porServicio[p.servicio].packs.push({ id:id, nombre:p.nombre, precio:p.precio_cent, sesiones:p.sesiones || 1 });
+  });
+  orden.forEach(function(k){
+    porServicio[k].packs.sort(function(a,b){ return a.sesiones - b.sesiones; });
+  });
+  if(orden.length === 0) return;
+
+  var elServ = $('#rgServ'), elSes = $('#rgSes'), elPrecio = $('#rgPrecio').querySelector('b');
+  var servicio = orden[0], pack = null;
+
+  function botones(cont, lista, etiqueta, elegido, alPulsar){
+    cont.textContent = '';
+    lista.forEach(function(x){
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = etiqueta(x);
+      b.setAttribute('aria-pressed', String(x === elegido));
+      b.addEventListener('click', function(){ alPulsar(x); });
+      cont.appendChild(b);
+    });
+  }
+  function pintar(){
+    var packs = porServicio[servicio].packs;
+    if(packs.indexOf(pack) === -1) pack = packs[0];
+    botones(elServ, orden, function(k){ return porServicio[k].etiqueta; }, servicio,
+            function(k){ servicio = k; pintar(); });
+    botones(elSes, packs, function(x){ return x.sesiones + (x.sesiones === 1 ? ' sesión' : ' sesiones'); }, pack,
+            function(x){ pack = x; pintar(); });
+    elPrecio.textContent = euros(pack.precio);
+  }
+  pintar();
+
+  if(CAT.bono_validez){
+    $('#rgNota').textContent = 'Se entrega en su estuche, para recogerlo en el centro. ' + CAT.bono_validez + '.';
+  }
+  $('#rgAnadir').addEventListener('click', function(){
+    var img = document.querySelector('.regalo .rg-foto img');
+    anadir({ id:pack.id, nombre:pack.nombre, talla:'U', precio:pack.precio,
+             img: img ? (img.currentSrc || img.src) : '' });
+  });
+  document.body.classList.add('bonos-vivos');
+  bonosMontados = true;
+}
+
 /* ----- panel ----- */
 var carrito = $('#carrito'), velo = $('#carVelo'), fab = $('#carFab');
 var elLineas = $('#carLineas'), elVacio = $('#carVacio');
@@ -2080,7 +2176,9 @@ function pintarCesta(){
   elLineas.innerHTML = '';
   CESTA.forEach(function(l, i){
     var li = document.createElement('li');
-    var tallaTxt = l.talla === 'U' ? 'Talla única' : 'Talla ' + l.talla;
+    /* un bono no tiene talla: en su línea se dice lo que es */
+    var esBono = CAT && CAT.productos && CAT.productos[l.id] && CAT.productos[l.id].familia === 'bono';
+    var tallaTxt = esBono ? 'Para regalar' : (l.talla === 'U' ? 'Talla única' : 'Talla ' + l.talla);
     li.innerHTML =
       (l.img ? '<img class="mini" src="' + l.img + '" alt="" loading="lazy">' : '<span class="mini"></span>') +
       '<div><p class="nm"></p><p class="tl"></p><p class="pr"></p>' +
@@ -2206,6 +2304,7 @@ function cargarCatalogo(){
       CAT = d;
       document.body.classList.add('tienda-viva');
       document.querySelectorAll('.prod').forEach(function(c){ if(c.__stock) c.__stock(); });
+      montarBonos();
       /* El envío está apagado en la web a propósito: aunque la base de datos
          traiga d.envio_cent, aquí no se activa ninguna opción de envío. */
       /* fuera de la cesta lo que ya no exista o se haya agotado */
