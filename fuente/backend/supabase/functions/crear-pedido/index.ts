@@ -221,7 +221,7 @@ async function catalogo(cab: HeadersInit) {
 
   const [resProd, resStock, resAjustes] = await Promise.all([
     db.from("tienda_producto")
-      .select("id, nombre, precio_cent, ilimitado, familia, servicio, sesiones, etiqueta, orden")
+      .select("id, nombre, precio_cent, ilimitado, familia, servicio, sesiones, etiqueta, detalle, orden")
       .eq("activo", true).gte("precio_cent", PRECIO_MINIMO_CENT).order("orden"),
     db.from("tienda_stock").select("producto_id, talla, unidades"),
     db.from("tienda_ajuste").select("clave, valor"),
@@ -249,7 +249,8 @@ async function catalogo(cab: HeadersInit) {
 
   const porId: Record<string, {
     nombre: string; precio_cent: number; ilimitado: boolean;
-    familia: string; servicio: string | null; sesiones: number | null; etiqueta: string | null;
+    familia: string; servicio: string | null; sesiones: number | null;
+    etiqueta: string | null; detalle: string | null;
   }> = {};
   for (const p of productos ?? []) {
     porId[p.id] = {
@@ -260,6 +261,7 @@ async function catalogo(cab: HeadersInit) {
       servicio: p.servicio ?? null,
       sesiones: p.sesiones ?? null,
       etiqueta: p.etiqueta ?? null,
+      detalle: p.detalle ?? null,
     };
   }
 

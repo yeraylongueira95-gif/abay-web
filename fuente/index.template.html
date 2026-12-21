@@ -487,6 +487,7 @@ body.bonos-vivos .regalo .js-regalo{display:none}
 .rg-precio{margin:16px 0 0;display:flex;align-items:baseline;gap:11px;flex-wrap:wrap}
 .rg-precio b{font-weight:300;font-size:clamp(26px,2.2vw,32px);letter-spacing:-.01em}
 .rg-precio span{font-family:var(--fm);font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--amber-dk)}
+.rg-det{margin:7px 0 0;font-size:13.5px;line-height:1.5;color:var(--muted)}
 .regalo .rg-packs .cta{margin-top:16px}
 .rg-nota{margin:14px 0 0;font-size:13px;line-height:1.55;color:var(--muted);max-width:40ch}
 @media(max-width:760px){.regalo{grid-template-columns:1fr;gap:24px}.regalo .cta{align-self:stretch;justify-content:center}}
@@ -917,9 +918,10 @@ __HEROHTML__
       <div class="rg-packs" id="rgPacks">
         <p class="rg-tit">Qué regalas</p>
         <div class="rg-ops" id="rgServ" role="group" aria-label="Servicio que se regala"></div>
-        <p class="rg-tit" id="rgSesTit">Cuántas sesiones</p>
+        <p class="rg-tit">Qué bono</p>
         <div class="rg-ops" id="rgSes" role="group" aria-label="Número de sesiones"></div>
         <p class="rg-precio" id="rgPrecio"><b></b> <span>IVA incluido</span></p>
+        <p class="rg-det" id="rgDet"></p>
         <button type="button" class="cta" id="rgAnadir"><svg aria-hidden="true"><use href="#i-bolsa"/></svg>Añadir al carrito</button>
         <p class="rg-nota" id="rgNota">Se entrega en su estuche, para recogerlo en el centro.</p>
       </div>
@@ -1424,15 +1426,11 @@ function montarBonos(){
       /* el servidor ya los manda en orden; la etiqueta es lo que se lee en el
          botón, porque no todo se cuenta en sesiones (las valoraciones son
          niveles) */
-      etiqueta: p.etiqueta || (ses + (ses === 1 ? ' sesión' : ' sesiones'))
+      etiqueta: p.etiqueta || (ses + (ses === 1 ? ' sesión' : ' sesiones')),
+      detalle: p.detalle || ''
     });
   });
   if(orden.length === 0) return;
-  orden.forEach(function(k){
-    var porSesiones = porServicio[k].packs.every(function(x){ return /sesi(ó|o)n/i.test(x.etiqueta); });
-    var porNiveles = porServicio[k].packs.every(function(x){ return /nivel/i.test(x.etiqueta); });
-    porServicio[k].titulo = porSesiones ? 'Cuántas sesiones' : (porNiveles ? 'Qué nivel' : 'Cuál');
-  });
 
   var elServ = $('#rgServ'), elSes = $('#rgSes'), elPrecio = $('#rgPrecio').querySelector('b');
   var servicio = orden[0], pack = null;
@@ -1454,16 +1452,17 @@ function montarBonos(){
             function(k){ servicio = k; pintar(); });
     botones(elSes, packs, function(x){ return x.etiqueta; }, pack,
             function(x){ pack = x; pintar(); });
-    $('#rgSesTit').textContent = porServicio[servicio].titulo;
     elPrecio.textContent = euros(pack.precio);
+    $('#rgDet').textContent = pack.detalle;
   }
   pintar();
 
-  if(CAT.bono_validez){
-    $('#rgNota').textContent = 'Se entrega en su estuche, para recogerlo en el centro. ' + CAT.bono_validez + '.';
-  }
-  /* la sesión suelta y el resto van siempre con cita previa: hay que decirlo */
-  $('#rgNota').textContent += ' Las sesiones se reservan con cita previa, según disponibilidad.';
+  /* lo que vale para todos los bonos; lo propio de cada pack va en su detalle */
+  $('#rgNota').textContent = [
+    'Se entrega en su estuche, para recogerlo en el centro.',
+    CAT.bono_validez ? CAT.bono_validez + '.' : '',
+    'Las sesiones se piden con cita previa, según disponibilidad, y se pueden anular gratis hasta 24 h antes.'
+  ].filter(Boolean).join(' ');
   $('#rgAnadir').addEventListener('click', function(){
     var img = document.querySelector('.regalo .rg-foto img');
     anadir({ id:pack.id, nombre:pack.nombre, talla:'U', precio:pack.precio,

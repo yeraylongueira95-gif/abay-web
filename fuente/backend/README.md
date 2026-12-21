@@ -83,7 +83,8 @@ En el proyecto de Supabase → SQL Editor → pegar el contenido de
 `supabase/migrations/20261105120000_tienda.sql` y ejecutar. Después, lo mismo
 con `supabase/migrations/20261215120000_bonos.sql` (bonos para regalar) y
 `supabase/migrations/20261221120000_bonos_codigos.sql` (código de cada
-tarjeta y valoraciones).
+tarjeta) y `supabase/migrations/20261221130000_tarifas.sql` (los bonos con
+los precios de las fichas del centro).
 
 Las tablas quedan con RLS y **sin ninguna política**: solo las funciones del
 servidor (service_role) pueden leerlas. Desde el navegador no se ve nada.
@@ -162,21 +163,25 @@ propia, anulándola después desde la consola.
   `update tienda_ajuste set valor = '495' where clave = 'envio_cent';`
   (495 = 4,95 €) y poner también `envio_texto`.
 - `tienda_stock` para la tote bag está a 50 por poner algo: ajustar.
-- **Los bonos para regalar están sin precio y apagados.** Salen de la base con
-  `precio_cent = 1` y `activo = false`, así que no se ven en la web y no se
-  pueden comprar (la función rechaza cualquier producto de menos de 1 €).
-  Para ponerlos a la venta, uno a uno y con el precio real en céntimos:
+- **Los bonos a la venta** salen de las fichas de tarifas del centro:
+  fisioterapia, descarga, presoterapia, nutrición, antropometría y
+  seguimiento online. Están activos y con su precio real.
+
+  **Falta por añadir** (no hay tarifa publicada): entrenamiento personal,
+  funcional y rendimiento. Se añaden con una fila por pack:
 
   ```sql
-  update tienda_producto set precio_cent = 4500, activo = true
-   where id = 'bono-personal-1';     -- 4500 = 45,00 €
+  insert into tienda_producto
+    (id, nombre, precio_cent, activo, ilimitado, familia, servicio, sesiones, etiqueta, detalle, orden)
+  values ('personal-1', 'Entrenamiento personal · 1 sesión', 4500, true, true,
+          'bono', 'personal', 1, '1 sesión', 'Sesión de 60 min', 311);
   ```
 
-  Los ids son `bono-<servicio>-<sesiones>`, con servicio en
-  `personal | funcional | rendimiento | salud` y sesiones en `1 | 5 | 10`.
-  Si el centro quiere otros packs (3 sesiones, mensualidades…), se añaden
-  filas nuevas con su `servicio`, `sesiones` y `orden`: la web los pinta sola,
-  no hay que tocar código.
+  Las filas con el mismo `servicio` salen juntas bajo el mismo botón, en el
+  orden que diga `orden`. La web no hay que tocarla.
+- **El 10% de descuento para miembros de ABAY no se aplica en la web**: no hay
+  forma de comprobar quién es miembro. Quien lo quiera, que lo compre en el
+  centro.
 - **Códigos de las tarjetas regalo.** Cada tarjeta vendida se numera sola
   cuando el banco confirma el cobro: `27/0001`, `27/0002`… El código llega en
   el email del pedido y queda en la tabla `tienda_bono`. Es lo que hay que
@@ -186,13 +191,13 @@ propia, anulándola después desde la consola.
   `select codigo, nombre, emitido_en from tienda_bono where canjeado_en is null order by codigo;`
   La serie sale de `tienda_ajuste.bono_serie` (ahora `27`); cambiarla a `28`
   empieza otra vez en 0001 sin pisar las anteriores.
-- **Los nombres de los tres niveles de valoración están puestos a ojo**
-  (`Nivel 1`, `Nivel 2`, `Nivel 3`): cambiarlos por los de verdad con
-  `update tienda_producto set nombre = '…', etiqueta = '…' where id = 'bono-valoracion-1';`
-- **Validez del bono**: `tienda_ajuste.bono_validez` está vacío a propósito,
-  para no prometer un plazo que nadie ha confirmado. Cuando se sepa:
-  `update tienda_ajuste set valor = 'Validez de 12 meses desde la compra' where clave = 'bono_validez';`
-  y escribir lo mismo en el punto 9 de `/condiciones/`.
+- **Validez de cada bono**: va en `tienda_producto.detalle`, que es la letra
+  pequeña que se lee bajo el precio ("Sesiones de 45-60 min · 6 meses para
+  usarlo"). Sale de los plazos de la ficha de fisioterapia. Si alguno no
+  cuadra, se cambia ahí:
+  `update tienda_producto set detalle = '…' where id = 'fisio-consulta-10';`
+  `tienda_ajuste.bono_validez` sigue vacío: es para una frase general, por si
+  algún día hace falta además de la de cada bono.
 - Para cerrar la tienda un rato:
   `update tienda_ajuste set valor = 'no' where clave = 'pedidos_abiertos';`
 
