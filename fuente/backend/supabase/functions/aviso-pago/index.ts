@@ -11,6 +11,7 @@
 // =====================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { avisoEsAutentico, type Comercio } from "../_compartido/ceca.ts";
+import { avisarPorEmail } from "../_compartido/email.ts";
 
 const OKY = "$*$OKY$*$";
 const NOK = "$*$NOK$*$";
@@ -89,63 +90,3 @@ Deno.serve(async (req) => {
 
   return responder(OKY);
 });
-
-// ---------------------------------------------------------------------
-//  Aviso por email (opcional): solo se envía si existe el secreto
-//  RESEND_API_KEY. Si no, el pedido queda igualmente guardado.
-// ---------------------------------------------------------------------
-async function avisarPorEmail(db: ReturnType<typeof createClient>, ref: string) {
-  const clave = Deno.env.get("RESEND_API_KEY");
-  const destino = Deno.env.get("EMAIL_AVISOS");
-  const remite = Deno.env.get("EMAIL_REMITE");
-  if (!clave || !destino || !remite) return;
-
-  const { data: pedido } = await db.from("tienda_pedido").select("*").eq("ref", ref).single();
-  if (!pedido) return;
-  const { data: lineas } = await db.from("tienda_linea").select("*").eq("pedido_id", pedido.id);
-
-  //  Los bonos regalo salen numerados de confirmar_pedido. El código es lo
-  //  que hay que escribir en la tarjeta: es como se reconoce cuando la
-  //  presentan en el centro. La tarjeta no lleva precio.
-  const { data: bonos } = await db.from("tienda_bono")
-    .select("codigo, nombre").eq("pedido_id", pedido.id).order("codigo");
-
-  const euros = (c: number) => (c / 100).toFixed(2).replace(".", ",") + " €";
-  const detalle = (lineas ?? [])
-    .map((l) => `- ${l.unidades} x ${l.nombre}${l.talla !== "U" ? " (talla " + l.talla + ")" : ""} — ${euros(l.precio_cent * l.unidades)}`)
-    .join("\n");
-
-  const regalos = (bonos ?? []).length === 0 ? "" : [
-    "",
-    "TARJETAS REGALO DE ESTE PEDIDO",
-    ...(bonos ?? []).map((b) => `- ${b.codigo} — ${b.nombre}`),
-    "Escribe el código en la tarjeta. La tarjeta no lleva precio.",
-  ].join("\n");
-
-  const texto = [
-    `Pedido ${pedido.ref} — PAGADO`,
-    "",
-    detalle,
-    pedido.envio_cent ? `- Envío — ${euros(pedido.envio_cent)}` : "- Recogida en el centro",
-    `TOTAL: ${euros(pedido.total_cent)}`,
-    regalos,
-    "",
-    `${pedido.nombre} · ${pedido.email} · ${pedido.telefono}`,
-    pedido.entrega === "envio"
-      ? `Envío a: ${pedido.direccion}, ${pedido.cp} ${pedido.poblacion} (${pedido.provincia})`
-      : "Recoge en el centro",
-    pedido.notas ? `Notas: ${pedido.notas}` : "",
-    "",
-    `Referencia de Cecabank: ${pedido.ceca_referencia ?? "-"}`,
-  ].join("\n");
-
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: `Bearer ${clave}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      from: remite, to: destino.split(","), reply_to: pedido.email,
-      subject: `Pedido ${pedido.ref} — ${euros(pedido.total_cent)}`,
-      text: texto,
-    }),
-  });
-}

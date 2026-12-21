@@ -41,16 +41,16 @@ footer a:hover{color:#0c0f12}
 </header>
 <main>
 <p class="k">Tienda</p>
-<h1>Pago recibido.</h1>
-<p>Gracias. Hemos recibido tu pago y tu pedido ya está en nuestra lista.</p>
+<h1 id="graTit">Pago recibido.</h1>
+<p id="graTxt">Gracias. Hemos recibido tu pago y tu pedido ya está en nuestra lista.</p>
 <p id="refBox" hidden>Tu referencia:</p>
 <p><span class="ref" id="ref" hidden></span></p>
 
 <h2>Qué pasa ahora</h2>
 <ul>
 <li>Te escribimos un email con el detalle del pedido.</li>
-<li>Si eliges recogida, te avisamos en cuanto esté listo en C/ Pedro Galán Calvete, 9.</li>
-<li>Si eliges envío, te mandamos el seguimiento cuando salga.</li>
+<li>Te avisamos en cuanto esté listo en C/ Pedro Galán Calvete, 9.</li>
+<li id="graPago" hidden>Lo pagas allí mismo, al recogerlo: con tarjeta, en efectivo o por Bizum.</li>
 </ul>
 <p>Si en unas horas no te llega nada, escríbenos por WhatsApp al +34 624 852 324 o a info@abay.es con tu referencia y lo miramos.</p>
 <p>Puedes devolverlo en 14 días: lo tienes explicado en las <a href="/condiciones/">condiciones de compra</a>.</p>
@@ -65,6 +65,13 @@ footer a:hover{color:#0c0f12}
       var r = document.getElementById('ref');
       r.textContent = d.ref; r.hidden = false;
       document.getElementById('refBox').hidden = false;
+    }
+    if(d && d.al_recoger){
+      document.getElementById('graTit').textContent = 'Reserva hecha.';
+      document.getElementById('graTxt').textContent =
+        'Gracias. Te lo guardamos en el centro y lo pagas cuando vengas a por ello.';
+      document.getElementById('graPago').hidden = false;
+      document.title = 'Reserva hecha · ABAY Performance Center';
     }
   }catch(e){}
 })();

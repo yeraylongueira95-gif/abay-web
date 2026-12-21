@@ -88,7 +88,8 @@ los precios de las fichas del centro) y
 `supabase/migrations/20261221140000_entrenamiento.sql` (apaga los servicios
 sanitarios y pone a la venta los de entrenamiento) y
 `supabase/migrations/20261221150000_mensualidades.sql` (mensualidades y
-valoraciones).
+valoraciones) y `supabase/migrations/20261221160000_pago_al_recoger.sql`
+(la tercera forma de pago).
 
 Las tablas quedan con RLS y **sin ninguna política**: solo las funciones del
 servidor (service_role) pueden leerlas. Desde el navegador no se ve nada.
@@ -224,6 +225,24 @@ propia, anulándola después desde la consola.
   `update tienda_producto set detalle = '…' where id = 'fisio-consulta-10';`
   `tienda_ajuste.bono_validez` sigue vacío: es para una frase general, por si
   algún día hace falta además de la de cada bono.
+- **Pedidos que se pagan al recoger.** Son los que llegan con
+  `metodo = 'centro'`. Se guardan en estado `reservado`: la ropa ya está
+  apartada y la tarjeta regalo ya tiene número, pero el dinero no está
+  cobrado. El email del pedido llega con el asunto «Reserva … (paga al
+  recoger)». Cuando la persona pasa por el centro y paga:
+
+  ```sql
+  update tienda_pedido set estado = 'pagado', pagado_en = now()
+   where ref = 'ABAY-XXXXXX';
+  ```
+
+  Si no aparece nadie, `estado = 'anulado'` y devolver a mano las unidades
+  a `tienda_stock` si era ropa. Para ver las que están sin cobrar:
+
+  ```sql
+  select ref, nombre, telefono, total_cent, creado_en
+    from tienda_pedido where estado = 'reservado' order by creado_en;
+  ```
 - Para cerrar la tienda un rato:
   `update tienda_ajuste set valor = 'no' where clave = 'pedidos_abiertos';`
 

@@ -3,9 +3,13 @@
 //  Recibe el carrito del navegador, vuelve a calcular el precio con los
 //  datos de la base (NUNCA se fía del importe que manda el cliente),
 //  guarda el pedido y devuelve el formulario firmado para el TPV.
+//
+//  Si se paga al recoger (metodo "centro") no hay TPV: el pedido se
+//  apunta en el acto como "reservado" y se avisa por email al centro.
 // =====================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { formularioCompra, nuevaReferencia, type Comercio, type Entorno } from "../_compartido/ceca.ts";
+import { avisarPorEmail } from "../_compartido/email.ts";
 
 const ORIGENES = [
   "https://abayperformance.com",
@@ -137,12 +141,19 @@ Deno.serve(async (req) => {
   const email = txt(c.email, 120).toLowerCase();
   const telefono = txt(c.telefono, 30);
   const entrega = cuerpo.entrega === "envio" ? "envio" : "recogida";
-  const metodo = cuerpo.metodo === "bizum" ? "bizum" : "tarjeta";
+  const metodo = cuerpo.metodo === "bizum" || cuerpo.metodo === "centro"
+    ? String(cuerpo.metodo)
+    : "tarjeta";
+  const alRecoger = metodo === "centro";
 
   if (nombre.length < 2) return json({ error: "Falta tu nombre." }, 400, cab);
   if (!/^[^@\s]+@[^@\s.]+\.[^@\s]{2,}$/.test(email)) return json({ error: "El email no parece correcto." }, 400, cab);
   if (telefono.replace(/\D/g, "").length < 9) return json({ error: "El teléfono no parece correcto." }, 400, cab);
   if (cuerpo.acepta !== true) return json({ error: "Hay que aceptar las condiciones de compra." }, 400, cab);
+
+  if (alRecoger && entrega === "envio") {
+    return json({ error: "Si lo pagas al recoger, tiene que ser una recogida en el centro." }, 400, cab);
+  }
 
   let envioCent = 0;
   let direccion = null, cp = null, poblacion = null, provincia = null;
@@ -192,6 +203,30 @@ Deno.serve(async (req) => {
     console.error("no se pudieron guardar las líneas", errLineas);
     await db.from("tienda_pedido").delete().eq("id", pedido.id);
     return json({ error: "No se pudo registrar el pedido. Inténtalo otra vez." }, 500, cab);
+  }
+
+  // ---------- pago al recoger: ni banco ni formulario ----------
+  //  Se aparta la mercancía y se numeran las tarjetas regalo igual que en
+  //  un pedido cobrado, pero el pedido queda "reservado": el dinero se
+  //  cobra en el mostrador.
+  if (alRecoger) {
+    const { data: resultado, error: errReserva } = await db.rpc("reservar_pedido", {
+      p_ref: ref, p_importe_cent: total,
+    });
+
+    if (errReserva || resultado !== "ok") {
+      console.error("no se pudo reservar", { ref, resultado, errReserva });
+      await db.from("tienda_linea").delete().eq("pedido_id", pedido.id);
+      await db.from("tienda_pedido").delete().eq("id", pedido.id);
+      return json({
+        error: resultado === "sin_stock"
+          ? "Se acaba de agotar algo de tu cesta. Actualiza la tienda y vuelve a intentarlo."
+          : "No se pudo guardar la reserva. Inténtalo otra vez.",
+      }, 409, cab);
+    }
+
+    avisarPorEmail(db, ref).catch((e) => console.error("aviso por email", e));
+    return json({ ok: true, ref, total_cent: total, envio_cent: envioCent, al_recoger: true }, 200, cab);
   }
 
   // ---------- formulario firmado ----------

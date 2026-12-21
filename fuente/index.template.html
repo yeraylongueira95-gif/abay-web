@@ -932,7 +932,7 @@ __HEROHTML__
 
   <p class="ti-nota rv">
     <span><svg aria-hidden="true"><use href="#spk"/></svg>Recogida en el centro, en Monte Alto.</span>
-    <span><svg aria-hidden="true"><use href="#spk"/></svg>Pago con tarjeta o Bizum.</span>
+    <span><svg aria-hidden="true"><use href="#spk"/></svg>Pago con tarjeta, Bizum o al recoger.</span>
   </p>
 </section>
 
@@ -1037,6 +1037,10 @@ __HEROHTML__
       <label class="opt">
         <input type="radio" name="metodo" value="bizum">
         <span class="et">Bizum<span class="sub">Con el móvil, desde tu banco.</span></span>
+      </label>
+      <label class="opt">
+        <input type="radio" name="metodo" value="centro">
+        <span class="et">Al recoger<span class="sub">Te lo guardamos y lo pagas en el centro cuando vengas a por ello.</span></span>
       </label>
     </div>
 
@@ -1513,6 +1517,9 @@ function metodoElegido(){
   var r = carrito.querySelector('input[name="metodo"]:checked');
   return r ? r.value : 'tarjeta';
 }
+carrito.querySelectorAll('input[name="metodo"]').forEach(function(r){
+  r.addEventListener('change', pintarCesta);
+});
 
 function anadir(art){
   var tope = CAT ? hayStock(art.id, art.talla) : 5;
@@ -1573,7 +1580,7 @@ function pintarCesta(){
   $('#carFilaEnvio').hidden = entregaElegida() !== 'envio';
   $('#carEnvio').textContent = envio ? euros(envio) : 'Gratis';
   $('#carTotal').textContent = euros(sub + envio);
-  btnPagar.textContent = 'Pagar ' + euros(sub + envio);
+  btnPagar.textContent = (metodoElegido() === 'centro' ? 'Reservar ' : 'Pagar ') + euros(sub + envio);
   btnSeguir.disabled = uds === 0;
   btnPagar.disabled = uds === 0;
   $('#carDir').hidden = entregaElegida() !== 'envio';
@@ -1620,8 +1627,10 @@ btnPagar.addEventListener('click', function(){
   if(!$('#cAcepto').checked) return aviso('Para seguir hay que aceptar las condiciones de compra.');
 
   aviso('');
+  var alRecoger = metodoElegido() === 'centro';
   var textoBoton = btnPagar.textContent;
-  btnPagar.disabled = true; btnPagar.textContent = 'Conectando con el banco…';
+  btnPagar.disabled = true;
+  btnPagar.textContent = alRecoger ? 'Guardando tu reserva…' : 'Conectando con el banco…';
 
   fetch(TIENDA.api + '/crear-pedido', {
     method: 'POST',
@@ -1635,11 +1644,23 @@ btnPagar.addEventListener('click', function(){
   }).then(function(res){
     if(!res.ok || !res.j || !res.j.ok){
       btnPagar.disabled = false; btnPagar.textContent = textoBoton;
-      aviso((res.j && res.j.error) || 'No se pudo iniciar el pago. Inténtalo otra vez.');
+      aviso((res.j && res.j.error) || (alRecoger
+        ? 'No se pudo guardar la reserva. Inténtalo otra vez.'
+        : 'No se pudo iniciar el pago. Inténtalo otra vez.'));
       if(res.j && res.j.error && /agotad|quedan/i.test(res.j.error)) cargarCatalogo();
       return;
     }
-    try{ localStorage.setItem('abay-pedido', JSON.stringify({ ref:res.j.ref, total:res.j.total_cent })); }catch(e){}
+    try{ localStorage.setItem('abay-pedido', JSON.stringify({
+      ref: res.j.ref, total: res.j.total_cent, al_recoger: !!res.j.al_recoger
+    })); }catch(e){}
+
+    /* pagando al recoger no hay banco al que ir: el pedido ya está hecho */
+    if(res.j.al_recoger){
+      try{ localStorage.removeItem('abay-cesta'); }catch(e){}
+      location.href = '/pedido/gracias/';
+      return;
+    }
+
     var f = document.createElement('form');
     f.method = 'POST'; f.action = res.j.action; f.style.display = 'none';
     f.acceptCharset = 'UTF-8';

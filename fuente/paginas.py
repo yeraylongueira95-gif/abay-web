@@ -158,11 +158,16 @@ CONTRA = P(f"""<p class="k">Tienda</p>
 <p>Las camisetas se venden en tallas XS a XXL y las unidades son limitadas. Si una talla se agota después de que hagas el pedido te avisamos y puedes elegir otra talla o que te devolvamos el dinero.</p>
 
 <h2>3. Cómo se hace un pedido</h2>
-<p>Hoy los pedidos se cierran por WhatsApp: nos dices el producto y la talla, te confirmamos disponibilidad, el total con envío y la forma de pago. El contrato queda formalizado cuando confirmamos el pedido y se completa el pago.</p>
-<p>Cuando la web tenga pago en línea, el proceso será el mismo pero automático, con la confirmación por email.</p>
+<p>Eliges lo que quieres en la tienda de esta web, rellenas tus datos y aceptas estas condiciones. El contrato queda formalizado cuando recibes el email de confirmación del pedido. También puedes cerrarlo por WhatsApp si lo prefieres.</p>
 
 <h2>4. Formas de pago</h2>
-<p>Admitimos pago en el centro, transferencia bancaria, Bizum y tarjeta. Los pagos con tarjeta y Bizum a distancia se procesan a través de la pasarela de pago segura de nuestra entidad bancaria: los datos de tu tarjeta se introducen directamente en el entorno del banco y <strong>ABAY no los ve ni los almacena en ningún momento</strong>.</p>
+<p>Puedes pagar de tres maneras:</p>
+<ul>
+<li><strong>Con tarjeta</strong>, en el momento.</li>
+<li><strong>Con Bizum</strong>, en el momento.</li>
+<li><strong>Al recoger</strong>: te guardamos el pedido y lo pagas en el centro cuando vengas a por él. Si no pasas a recogerlo en un plazo razonable, podemos anular la reserva y devolver los artículos a la tienda.</li>
+</ul>
+<p>Los pagos con tarjeta y Bizum se procesan a través de la pasarela de pago segura de nuestra entidad bancaria: los datos de tu tarjeta se introducen directamente en el entorno del banco y <strong>ABAY no los ve ni los almacena en ningún momento</strong>.</p>
 
 <h2>5. Envíos y entrega</h2>
 <p><strong>Recogida en el centro:</strong> gratuita. Te avisamos cuando esté listo y lo recoges en C/ Pedro Galán Calvete, 9.</p>
@@ -234,16 +239,16 @@ Email o teléfono de contacto: ........................................</p>
 </ul>""")
 
 GRACIAS = P("""<p class="k">Tienda</p>
-<h1>Pago recibido.</h1>
-<p>Gracias. Hemos recibido tu pago y tu pedido ya est\u00e1 en nuestra lista.</p>
+<h1 id="graTit">Pago recibido.</h1>
+<p id="graTxt">Gracias. Hemos recibido tu pago y tu pedido ya est\u00e1 en nuestra lista.</p>
 <p id="refBox" hidden>Tu referencia:</p>
 <p><span class="ref" id="ref" hidden></span></p>
 
 <h2>Qu\u00e9 pasa ahora</h2>
 <ul>
 <li>Te escribimos un email con el detalle del pedido.</li>
-<li>Si eliges recogida, te avisamos en cuanto est\u00e9 listo en C/ Pedro Gal\u00e1n Calvete, 9.</li>
-<li>Si eliges env\u00edo, te mandamos el seguimiento cuando salga.</li>
+<li>Te avisamos en cuanto est\u00e9 listo en C/ Pedro Gal\u00e1n Calvete, 9.</li>
+<li id="graPago" hidden>Lo pagas all\u00ed mismo, al recogerlo: con tarjeta, en efectivo o por Bizum.</li>
 </ul>
 <p>Si en unas horas no te llega nada, escr\u00edbenos por WhatsApp al +34 624 852 324 o a info@abay.es con tu referencia y lo miramos.</p>
 <p>Puedes devolverlo en 14 d\u00edas: lo tienes explicado en las <a href="/condiciones/">condiciones de compra</a>.</p>
@@ -258,6 +263,13 @@ GRACIAS_JS = """<script>
       var r = document.getElementById('ref');
       r.textContent = d.ref; r.hidden = false;
       document.getElementById('refBox').hidden = false;
+    }
+    if(d && d.al_recoger){
+      document.getElementById('graTit').textContent = 'Reserva hecha.';
+      document.getElementById('graTxt').textContent =
+        'Gracias. Te lo guardamos en el centro y lo pagas cuando vengas a por ello.';
+      document.getElementById('graPago').hidden = false;
+      document.title = 'Reserva hecha · ABAY Performance Center';
     }
   }catch(e){}
 })();
