@@ -86,7 +86,9 @@ con `supabase/migrations/20261215120000_bonos.sql` (bonos para regalar) y
 tarjeta), `supabase/migrations/20261221130000_tarifas.sql` (los bonos con
 los precios de las fichas del centro) y
 `supabase/migrations/20261221140000_entrenamiento.sql` (apaga los servicios
-sanitarios y pone a la venta los de entrenamiento).
+sanitarios y pone a la venta los de entrenamiento) y
+`supabase/migrations/20261221150000_mensualidades.sql` (mensualidades y
+valoraciones).
 
 Las tablas quedan con RLS y **sin ninguna política**: solo las funciones del
 servidor (service_role) pueden leerlas. Desde el navegador no se ve nada.
@@ -165,8 +167,20 @@ propia, anulándola después desde la consola.
   `update tienda_ajuste set valor = '495' where clave = 'envio_cent';`
   (495 = 4,95 €) y poner también `envio_texto`.
 - `tienda_stock` para la tote bag está a 50 por poner algo: ajustar.
-- **Los bonos a la venta son solo de entrenamiento**: la sesión suelta de
-  entrenamiento personal (36 €) y la de funcional (17 €).
+- **Los bonos a la venta son solo de entrenamiento**, once en total:
+
+  | Servicio | Packs |
+  |---|---|
+  | Entrenamiento personal | 1 sesión 36 € · 1 día/sem 155 € · 2 días 288 € · 3 días 432 € |
+  | Funcional | 1 sesión 17 € · 1 día/sem 73 € · 2 días 136 € · 3 días 204 € |
+  | Valoración | 1.0 45 € · 2.0 80 € · 3.0 150 € |
+
+  Salen del folleto de tarifas. Los de personal son los de **individual**
+  (pareja y trío son precios por persona: no se pueden regalar sueltos) y
+  los de funcional, los del **grupo de 3-4**, que es el precio más alto, de
+  forma que el regalo vale para cualquier grupo. Fuera quedan la fila de 4
+  sesiones/semana y los tres niveles de asesoramiento (120, 150 y 180 €/mes),
+  que no están en los carteles públicos.
 
   **Los servicios sanitarios están apagados a propósito** (fisioterapia,
   descarga, presoterapia, nutrición, antropometría y seguimiento online).
@@ -180,15 +194,14 @@ propia, anulándola después desde la consola.
                       'nutricion','antropometria','online');
   ```
 
-  **Falta por añadir** (no hay precio todavía): las mensualidades de personal
-  y funcional, y las valoraciones 1.0, 2.0 y 3.0. Se añaden con una fila por
-  pack:
+  **Para añadir un pack nuevo**, una fila:
 
   ```sql
   insert into tienda_producto
     (id, nombre, precio_cent, activo, ilimitado, familia, servicio, sesiones, etiqueta, detalle, orden)
-  values ('personal-mes', 'Entrenamiento personal · 1 mes', 0, true, true,
-          'bono', 'personal', 1, '1 mes', 'Un mes de entrenamiento personal', 12);
+  values ('personal-mes-4', 'Entrenamiento personal · 1 mes, 4 días por semana',
+          57600, true, true, 'bono', 'personal', 16, '4 días/semana',
+          'Un mes de entrenamiento individual', 15);
   ```
 
   Las filas con el mismo `servicio` salen juntas bajo el mismo botón, en el
