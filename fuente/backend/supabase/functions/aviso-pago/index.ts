@@ -104,10 +104,23 @@ async function avisarPorEmail(db: ReturnType<typeof createClient>, ref: string) 
   if (!pedido) return;
   const { data: lineas } = await db.from("tienda_linea").select("*").eq("pedido_id", pedido.id);
 
+  //  Los bonos regalo salen numerados de confirmar_pedido. El código es lo
+  //  que hay que escribir en la tarjeta: es como se reconoce cuando la
+  //  presentan en el centro. La tarjeta no lleva precio.
+  const { data: bonos } = await db.from("tienda_bono")
+    .select("codigo, nombre").eq("pedido_id", pedido.id).order("codigo");
+
   const euros = (c: number) => (c / 100).toFixed(2).replace(".", ",") + " €";
   const detalle = (lineas ?? [])
     .map((l) => `- ${l.unidades} x ${l.nombre}${l.talla !== "U" ? " (talla " + l.talla + ")" : ""} — ${euros(l.precio_cent * l.unidades)}`)
     .join("\n");
+
+  const regalos = (bonos ?? []).length === 0 ? "" : [
+    "",
+    "TARJETAS REGALO DE ESTE PEDIDO",
+    ...(bonos ?? []).map((b) => `- ${b.codigo} — ${b.nombre}`),
+    "Escribe el código en la tarjeta. La tarjeta no lleva precio.",
+  ].join("\n");
 
   const texto = [
     `Pedido ${pedido.ref} — PAGADO`,
@@ -115,6 +128,7 @@ async function avisarPorEmail(db: ReturnType<typeof createClient>, ref: string) 
     detalle,
     pedido.envio_cent ? `- Envío — ${euros(pedido.envio_cent)}` : "- Recogida en el centro",
     `TOTAL: ${euros(pedido.total_cent)}`,
+    regalos,
     "",
     `${pedido.nombre} · ${pedido.email} · ${pedido.telefono}`,
     pedido.entrega === "envio"

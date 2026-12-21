@@ -81,8 +81,9 @@ Lo de abajo es lo mismo paso a paso, por si algo falla o se quiere hacer a mano.
 
 En el proyecto de Supabase → SQL Editor → pegar el contenido de
 `supabase/migrations/20261105120000_tienda.sql` y ejecutar. Después, lo mismo
-con `supabase/migrations/20261215120000_bonos.sql` (bonos de sesiones para
-regalar).
+con `supabase/migrations/20261215120000_bonos.sql` (bonos para regalar) y
+`supabase/migrations/20261221120000_bonos_codigos.sql` (código de cada
+tarjeta y valoraciones).
 
 Las tablas quedan con RLS y **sin ninguna política**: solo las funciones del
 servidor (service_role) pueden leerlas. Desde el navegador no se ve nada.
@@ -176,6 +177,18 @@ propia, anulándola después desde la consola.
   Si el centro quiere otros packs (3 sesiones, mensualidades…), se añaden
   filas nuevas con su `servicio`, `sesiones` y `orden`: la web los pinta sola,
   no hay que tocar código.
+- **Códigos de las tarjetas regalo.** Cada tarjeta vendida se numera sola
+  cuando el banco confirma el cobro: `27/0001`, `27/0002`… El código llega en
+  el email del pedido y queda en la tabla `tienda_bono`. Es lo que hay que
+  escribir en la tarjeta y lo que el cliente da en el centro. Para marcar una
+  como usada: `update tienda_bono set canjeado_en = now() where codigo = '27/0001';`
+  Para ver las que faltan por usar:
+  `select codigo, nombre, emitido_en from tienda_bono where canjeado_en is null order by codigo;`
+  La serie sale de `tienda_ajuste.bono_serie` (ahora `27`); cambiarla a `28`
+  empieza otra vez en 0001 sin pisar las anteriores.
+- **Los nombres de los tres niveles de valoración están puestos a ojo**
+  (`Nivel 1`, `Nivel 2`, `Nivel 3`): cambiarlos por los de verdad con
+  `update tienda_producto set nombre = '…', etiqueta = '…' where id = 'bono-valoracion-1';`
 - **Validez del bono**: `tienda_ajuste.bono_validez` está vacío a propósito,
   para no prometer un plazo que nadie ha confirmado. Cuando se sepa:
   `update tienda_ajuste set valor = 'Validez de 12 meses desde la compra' where clave = 'bono_validez';`
