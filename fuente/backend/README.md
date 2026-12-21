@@ -83,8 +83,10 @@ En el proyecto de Supabase → SQL Editor → pegar el contenido de
 `supabase/migrations/20261105120000_tienda.sql` y ejecutar. Después, lo mismo
 con `supabase/migrations/20261215120000_bonos.sql` (bonos para regalar) y
 `supabase/migrations/20261221120000_bonos_codigos.sql` (código de cada
-tarjeta) y `supabase/migrations/20261221130000_tarifas.sql` (los bonos con
-los precios de las fichas del centro).
+tarjeta), `supabase/migrations/20261221130000_tarifas.sql` (los bonos con
+los precios de las fichas del centro) y
+`supabase/migrations/20261221140000_entrenamiento.sql` (apaga los servicios
+sanitarios y pone a la venta los de entrenamiento).
 
 Las tablas quedan con RLS y **sin ninguna política**: solo las funciones del
 servidor (service_role) pueden leerlas. Desde el navegador no se ve nada.
@@ -163,18 +165,30 @@ propia, anulándola después desde la consola.
   `update tienda_ajuste set valor = '495' where clave = 'envio_cent';`
   (495 = 4,95 €) y poner también `envio_texto`.
 - `tienda_stock` para la tote bag está a 50 por poner algo: ajustar.
-- **Los bonos a la venta** salen de las fichas de tarifas del centro:
-  fisioterapia, descarga, presoterapia, nutrición, antropometría y
-  seguimiento online. Están activos y con su precio real.
+- **Los bonos a la venta son solo de entrenamiento**: la sesión suelta de
+  entrenamiento personal (36 €) y la de funcional (17 €).
 
-  **Falta por añadir** (no hay tarifa publicada): entrenamiento personal,
-  funcional y rendimiento. Se añaden con una fila por pack:
+  **Los servicios sanitarios están apagados a propósito** (fisioterapia,
+  descarga, presoterapia, nutrición, antropometría y seguimiento online).
+  Siguen en la base con los precios buenos de las fichas, pero con
+  `activo = false`: no se pueden anunciar ni vender hasta que esté resuelto
+  el registro sanitario. El día que llegue:
+
+  ```sql
+  update tienda_producto set activo = true
+   where servicio in ('fisio-consulta','fisio-descarga','fisio-preso',
+                      'nutricion','antropometria','online');
+  ```
+
+  **Falta por añadir** (no hay precio todavía): las mensualidades de personal
+  y funcional, y las valoraciones 1.0, 2.0 y 3.0. Se añaden con una fila por
+  pack:
 
   ```sql
   insert into tienda_producto
     (id, nombre, precio_cent, activo, ilimitado, familia, servicio, sesiones, etiqueta, detalle, orden)
-  values ('personal-1', 'Entrenamiento personal · 1 sesión', 4500, true, true,
-          'bono', 'personal', 1, '1 sesión', 'Sesión de 60 min', 311);
+  values ('personal-mes', 'Entrenamiento personal · 1 mes', 0, true, true,
+          'bono', 'personal', 1, '1 mes', 'Un mes de entrenamiento personal', 12);
   ```
 
   Las filas con el mismo `servicio` salen juntas bajo el mismo botón, en el
@@ -193,8 +207,7 @@ propia, anulándola después desde la consola.
   empieza otra vez en 0001 sin pisar las anteriores.
 - **Validez de cada bono**: va en `tienda_producto.detalle`, que es la letra
   pequeña que se lee bajo el precio ("Sesiones de 45-60 min · 6 meses para
-  usarlo"). Sale de los plazos de la ficha de fisioterapia. Si alguno no
-  cuadra, se cambia ahí:
+  usarlo"). Si alguno no cuadra, se cambia ahí:
   `update tienda_producto set detalle = '…' where id = 'fisio-consulta-10';`
   `tienda_ajuste.bono_validez` sigue vacío: es para una frase general, por si
   algún día hace falta además de la de cada bono.

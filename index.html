@@ -996,9 +996,9 @@ body.menu-open #waFab,body.lb-open #waFab{opacity:0;transform:translateY(16px) s
            de familia "bono"). Mientras no haya ninguno con precio y activo en la
            base de datos, esto no aparece y se ve el botón de WhatsApp de siempre. -->
       <div class="rg-packs" id="rgPacks">
-        <p class="rg-tit">Qué regalas</p>
+        <p class="rg-tit" id="rgTitServ">Qué regalas</p>
         <div class="rg-ops" id="rgServ" role="group" aria-label="Servicio que se regala"></div>
-        <p class="rg-tit">Qué bono</p>
+        <p class="rg-tit" id="rgTitSes">Qué bono</p>
         <div class="rg-ops" id="rgSes" role="group" aria-label="Número de sesiones"></div>
         <p class="rg-precio" id="rgPrecio"><b></b> <span>IVA incluido</span></p>
         <p class="rg-det" id="rgDet"></p>
@@ -2097,6 +2097,11 @@ function montarBonos(){
       cont.appendChild(b);
     });
   }
+  function fila(idTit, cont, hayQueElegir){
+    var t = $(idTit);
+    if(t) t.style.display = hayQueElegir ? '' : 'none';
+    cont.style.display = hayQueElegir ? '' : 'none';
+  }
   function pintar(){
     var packs = porServicio[servicio].packs;
     if(packs.indexOf(pack) === -1) pack = packs[0];
@@ -2104,6 +2109,9 @@ function montarBonos(){
             function(k){ servicio = k; pintar(); });
     botones(elSes, packs, function(x){ return x.etiqueta; }, pack,
             function(x){ pack = x; pintar(); });
+    /* una fila con una sola opción no es una elección: se esconde */
+    fila('#rgTitServ', elServ, orden.length > 1);
+    fila('#rgTitSes',  elSes,  packs.length > 1);
     elPrecio.textContent = euros(pack.precio);
     $('#rgDet').textContent = pack.detalle;
   }
