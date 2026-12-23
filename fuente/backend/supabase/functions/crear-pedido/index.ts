@@ -9,7 +9,7 @@
 // =====================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { formularioCompra, nuevaReferencia, type Comercio, type Entorno } from "../_compartido/ceca.ts";
-import { avisarPorEmail } from "../_compartido/email.ts";
+import { avisarPorEmailEnSegundoPlano } from "../_compartido/email.ts";
 
 const ORIGENES = [
   "https://abayperformance.com",
@@ -225,7 +225,7 @@ Deno.serve(async (req) => {
       }, 409, cab);
     }
 
-    avisarPorEmail(db, ref).catch((e) => console.error("aviso por email", e));
+    avisarPorEmailEnSegundoPlano(db, ref);
     return json({ ok: true, ref, total_cent: total, envio_cent: envioCent, al_recoger: true }, 200, cab);
   }
 

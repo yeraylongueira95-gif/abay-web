@@ -282,7 +282,43 @@ sirves en `localhost` y lo abres en un navegador de verdad (la pasarela tiene
 protección antibots y con `curl` solo se recibe el cargador de JavaScript). El
 pedido queda en `pendiente` y no se cobra nada.
 
-## Falta el email de aviso
+## El email de aviso
 
-No están dados de alta `RESEND_API_KEY`, `EMAIL_AVISOS` ni `EMAIL_REMITE`, así
-que `_compartido/email.ts` no manda nada: hoy ningún pedido avisa por email.
+Cada pedido avisa por email a ABAY desde `_compartido/email.ts`, que usan las
+dos funciones: `aviso-pago` cuando el banco confirma un cobro y `crear-pedido`
+cuando el pedido se paga al recoger. Se manda con
+`avisarPorEmailEnSegundoPlano()`, que envuelve el envío en
+`EdgeRuntime.waitUntil()`: sin eso Supabase puede cortar la función en cuanto
+devuelve la respuesta y el email no llegaría nunca.
+
+Hace falta el proveedor **Resend** (plan gratuito) y tres secretos:
+
+| Secreto | Valor | Estado |
+|---|---|---|
+| `EMAIL_AVISOS` | `abay@abay.es` (varias direcciones separadas por coma) | puesto |
+| `EMAIL_REMITE` | `ABAY Performance Center <onboarding@resend.dev>` | puesto |
+| `RESEND_API_KEY` | la clave de la cuenta de Resend | **falta** |
+
+Si falta cualquiera de los tres, no se manda nada y el pedido se guarda igual:
+nunca se pierde una venta por culpa del email.
+
+**Cuidado con `onboarding@resend.dev`**: es el remitente de pruebas de Resend y
+solo entrega al email con el que se registró la cuenta. Sirve para empezar sin
+tocar DNS, pero solo llega a esa dirección; a cualquier otra, Resend devuelve
+403. Para mandar a varias direcciones (p. ej. también a Alex) hay que verificar
+`abayperformance.com` en resend.com/domains, añadir los registros DNS que
+indique y cambiar `EMAIL_REMITE` a algo como
+`ABAY Performance Center <tienda@abayperformance.com>`.
+
+Si Resend rechaza un envío, queda en los logs de la función como
+`Resend rechazó el aviso de <REF>: <código> <respuesta>`.
+
+El texto del aviso se puede probar sin mandar nada ni tocar la base de datos:
+se importa `avisarPorEmail` en un script de Deno, se suplanta `globalThis.fetch`
+y se le pasa un cliente falso.
+
+**Pendiente:** el comprador no recibe ningún email, y el apartado 3 de las
+condiciones dice que el contrato se formaliza con el email de confirmación del
+pedido. Hay que mandarle también a él su confirmación (y, si ha comprado un bono
+regalo, su código). Eso exige verificar el dominio antes, porque
+`onboarding@resend.dev` no puede escribir a clientes.

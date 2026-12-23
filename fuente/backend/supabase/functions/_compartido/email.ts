@@ -43,7 +43,7 @@ export async function avisarPorEmail(db: SupabaseClient, ref: string) {
 
   const texto = [
     alRecoger
-      ? `Pedido ${pedido.ref} — RESERVADO, SE PAGA AL RECOGER`
+      ? `Reserva ${pedido.ref} — RESERVADO, SE PAGA AL RECOGER`
       : `Pedido ${pedido.ref} — PAGADO`,
     "",
     detalle,
@@ -58,19 +58,29 @@ export async function avisarPorEmail(db: SupabaseClient, ref: string) {
     pedido.notas ? `Notas: ${pedido.notas}` : "",
     "",
     alRecoger
-      ? [
-        "COBRAR EN EL MOSTRADOR. Cuando pague, marcarlo así:",
-        `  update tienda_pedido set estado = 'pagado', pagado_en = now() where ref = '${pedido.ref}';`,
-      ].join("\n")
+      ? "COBRAR EN EL MOSTRADOR cuando venga a recogerlo."
       : `Referencia de Cecabank: ${pedido.ceca_referencia ?? "-"}`,
-  ].join("\n");
+  ].join("\n")
+    //  Las partes opcionales (notas, regalos, envío) dejan huecos vacíos
+    //  cuando no hay nada que poner: se quedan en una sola línea en blanco.
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 
-  await fetch("https://api.resend.com/emails", {
+  //  Varias direcciones separadas por coma. Se limpian los espacios, que si
+  //  no Resend rechaza el envío entero por una dirección con un espacio
+  //  delante (" avisos@abay.es" no es una dirección válida para su API).
+  const para = destino.split(",").map((d) => d.trim()).filter(Boolean);
+  if (para.length === 0) {
+    console.error("EMAIL_AVISOS no tiene ninguna dirección válida");
+    return;
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${clave}`, "content-type": "application/json" },
     body: JSON.stringify({
       from: remite,
-      to: destino.split(","),
+      to: para,
       reply_to: pedido.email,
       subject: alRecoger
         ? `Reserva ${pedido.ref} — ${euros(pedido.total_cent)} (paga al recoger)`
@@ -78,4 +88,26 @@ export async function avisarPorEmail(db: SupabaseClient, ref: string) {
       text: texto,
     }),
   });
+
+  //  Si Resend rechaza el envío hay que enterarse: un pedido sin aviso es un
+  //  pedido que nadie prepara. El cuerpo del error no lleva datos del cliente.
+  if (!res.ok) {
+    console.error(`Resend rechazó el aviso de ${ref}: ${res.status} ${await res.text()}`);
+    return;
+  }
+  console.log(`aviso de ${ref} enviado a ${para.length} dirección(es)`);
+}
+
+// ---------------------------------------------------------------------
+//  Manda el aviso sin hacer esperar a quien llamó, pero pidiéndole al
+//  runtime que no mate la función hasta que termine. Sin esto, Supabase
+//  puede cortar la petición en cuanto se devuelve la respuesta y el email
+//  no llega nunca: es trabajo que sigue vivo después del `return`.
+// ---------------------------------------------------------------------
+export function avisarPorEmailEnSegundoPlano(db: SupabaseClient, ref: string) {
+  const tarea = avisarPorEmail(db, ref)
+    .catch((e) => console.error(`aviso por email de ${ref}`, e));
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(tarea);
+  return tarea;
 }

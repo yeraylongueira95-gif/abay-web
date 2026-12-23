@@ -11,7 +11,7 @@
 // =====================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { avisoEsAutentico, type Comercio } from "../_compartido/ceca.ts";
-import { avisarPorEmail } from "../_compartido/email.ts";
+import { avisarPorEmailEnSegundoPlano } from "../_compartido/email.ts";
 
 const OKY = "$*$OKY$*$";
 const NOK = "$*$NOK$*$";
@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
     ceca_final_pan:      datos.FinalPAN ?? null,
   }).eq("ref", ref);
 
-  avisarPorEmail(db, ref).catch((e) => console.error("aviso por email", e));
+  avisarPorEmailEnSegundoPlano(db, ref);
 
   return responder(OKY);
 });
