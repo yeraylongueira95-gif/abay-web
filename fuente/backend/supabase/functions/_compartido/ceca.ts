@@ -33,7 +33,11 @@
 //  Los dos ejemplos resueltos del boletín se reproducen exactos con este
 //  código; hay una prueba que lo comprueba en _pruebas/ceca_test.ts.
 // =====================================================================
-import { createCipheriv } from "node:crypto";
+//  El 3DES se hace con node-forge: el runtime de Supabase no trae ese
+//  cifrado en node:crypto ("Unknown cipher des-ede3-cbc"), aunque Deno de
+//  escritorio sí. Es un cifrado viejo que aquí solo sirve para derivar la
+//  clave de cada operación, tal y como manda el boletín de Cecabank.
+import forge from "npm:node-forge@1.3.1";
 
 export const ENTORNOS = {
   pruebas:    "https://tpv.ceca.es/tpvweb/tpv/compra.action",
@@ -84,9 +88,9 @@ function describirClave(v: string): string {
 function claveDeOperacion(claveComercio: string, numOperacion: string): Uint8Array {
   //  Los errores de aquí dicen qué falla pero nunca enseñan la clave: si se
   //  cuela en un log, cualquiera que lo lea podría firmar cobros falsos.
-  let clave: Uint8Array;
+  let clave: string;
   try {
-    clave = Uint8Array.from(atob(claveComercio), (c) => c.charCodeAt(0));
+    clave = atob(claveComercio);
   } catch {
     throw new Error(
       `CECA_CLAVE no vale para HMAC: ${describirClave(claveComercio)}. ` +
@@ -101,19 +105,16 @@ function claveDeOperacion(claveComercio: string, numOperacion: string): Uint8Arr
     );
   }
 
-  const datos = bytes(numOperacion);
-  const faltan = (8 - (datos.length % 8)) % 8;
-  const bloque = new Uint8Array(datos.length + faltan);
-  bloque.set(datos);
+  const faltan = (8 - (numOperacion.length % 8)) % 8;
+  const datos = numOperacion + "\0".repeat(faltan);
 
-  const cifrador = createCipheriv("des-ede3-cbc", clave, new Uint8Array(8));
-  cifrador.setAutoPadding(false);
-  const a = cifrador.update(bloque);
-  const b = cifrador.final();
-  const salida = new Uint8Array(a.length + b.length);
-  salida.set(a, 0);
-  salida.set(b, a.length);
-  return salida;
+  const cifrador = forge.cipher.createCipher("3DES-CBC", forge.util.createBuffer(clave));
+  cifrador.start({ iv: forge.util.createBuffer("\0".repeat(8)) });
+  cifrador.update(forge.util.createBuffer(datos));
+  cifrador.finish(() => true);   // sin relleno: los datos ya son múltiplo de 8
+
+  const salida: string = cifrador.output.getBytes();
+  return Uint8Array.from(salida, (c: string) => c.charCodeAt(0));
 }
 
 /** Firma HMAC-SHA256 de la cadena, en base64. */
