@@ -250,3 +250,39 @@ propia, anulándola después desde la consola.
 
 Se hacen desde la consola del TPV con la **Referencia** que guarda
 `tienda_pedido.ceca_referencia`. No hace falta tocar código.
+
+## Tarjeta y Bizum, apagados (23 dic 2026)
+
+El TPV de Cecabank responde **"ERROR AL CALCULAR FIRMA"** a la petición de
+compra, antes de pedir los datos de la tarjeta. Nadie puede pagar con tarjeta
+ni con Bizum, así que en el carrito solo se ofrece **al recoger**.
+
+El código del banco está entero y verificado contra el manual oficial 8.21
+(apartado 5, opción `Cifrado=SHA2`): el ejemplo resuelto del manual sale
+idéntico con `_compartido/ceca.ts`. Tampoco es la `Descripcion` — enviando el
+formulario sin ese campo da el mismo error — ni los identificadores, porque la
+pantalla del banco muestra "ABAYPERFORMANCE" y el logo de la entidad.
+
+Falta confirmar con Abanca / Cecabank, en la consola del TPV:
+1. La **clave de cifrado** del comercio 250492774 (lo más probable).
+2. Si el comercio está configurado como `SHA2` o como `SHA2-1`.
+3. Comunicación on-line = SÍ, Respuesta requerida = SÍ y URL online =
+   `https://gqwacqkyvecuojkfgxiq.supabase.co/functions/v1/aviso-pago`.
+
+Para volver a encenderlo: descomentar los dos `<label class="opt">` de tarjeta
+y Bizum en `src/index.template.html` (busca "APAGADOS A PROPÓSITO"), quitarle
+el `checked` a la opción `centro`, devolver la tira a "Pago con tarjeta, Bizum
+o al recoger.", dejar `metodoElegido()` por defecto en `'tarjeta'` y revisar el
+apartado 4 de las condiciones en `src/paginas.py`.
+
+Cómo se comprueba si el TPV funciona, **sin pagar nada**: creas un pedido con
+`curl` contra `crear-pedido` (metodo `tarjeta`), coges el `action` y los
+`campos` que devuelve, los metes en un formulario HTML que se autoenvía, lo
+sirves en `localhost` y lo abres en un navegador de verdad (la pasarela tiene
+protección antibots y con `curl` solo se recibe el cargador de JavaScript). El
+pedido queda en `pendiente` y no se cobra nada.
+
+## Falta el email de aviso
+
+No están dados de alta `RESEND_API_KEY`, `EMAIL_AVISOS` ni `EMAIL_REMITE`, así
+que `_compartido/email.ts` no manda nada: hoy ningún pedido avisa por email.

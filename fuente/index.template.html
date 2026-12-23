@@ -932,7 +932,7 @@ __HEROHTML__
 
   <p class="ti-nota rv">
     <span><svg aria-hidden="true"><use href="#spk"/></svg>Recogida en el centro, en Monte Alto.</span>
-    <span><svg aria-hidden="true"><use href="#spk"/></svg>Pago con tarjeta, Bizum o al recoger.</span>
+    <span><svg aria-hidden="true"><use href="#spk"/></svg>Pago al recoger, en el centro.</span>
   </p>
 </section>
 
@@ -1030,6 +1030,13 @@ __HEROHTML__
 
     <div class="car-bloque solo-datos">
       <p class="tit">Cómo pagas</p>
+      <!-- TARJETA Y BIZUM, APAGADOS A PROPÓSITO (23 dic 2026).
+           El TPV de Cecabank rechaza la petición con "ERROR AL CALCULAR
+           FIRMA" antes de pedir los datos de la tarjeta, así que hoy no se
+           puede cobrar por ahí. El código del banco está entero y probado:
+           en cuanto Abanca/Cecabank confirme la clave de cifrado, se
+           descomentan estas dos opciones, se le quita el "checked" a
+           "centro" y vuelve a funcionar tal cual.
       <label class="opt">
         <input type="radio" name="metodo" value="tarjeta" checked>
         <span class="et">Tarjeta<span class="sub">Pago seguro en la pasarela de Cecabank. No vemos tu tarjeta en ningún momento.</span></span>
@@ -1038,9 +1045,10 @@ __HEROHTML__
         <input type="radio" name="metodo" value="bizum">
         <span class="et">Bizum<span class="sub">Con el móvil, desde tu banco.</span></span>
       </label>
+      -->
       <label class="opt">
-        <input type="radio" name="metodo" value="centro">
-        <span class="et">Al recoger<span class="sub">Te lo guardamos y lo pagas en el centro cuando vengas a por ello.</span></span>
+        <input type="radio" name="metodo" value="centro" checked>
+        <span class="et">Al recoger<span class="sub">Te lo guardamos y lo pagas en el centro cuando vengas a por ello: con tarjeta, en efectivo o por Bizum.</span></span>
       </label>
     </div>
 
@@ -1515,7 +1523,7 @@ function entregaElegida(){
 }
 function metodoElegido(){
   var r = carrito.querySelector('input[name="metodo"]:checked');
-  return r ? r.value : 'tarjeta';
+  return r ? r.value : 'centro';
 }
 carrito.querySelectorAll('input[name="metodo"]').forEach(function(r){
   r.addEventListener('change', pintarCesta);
