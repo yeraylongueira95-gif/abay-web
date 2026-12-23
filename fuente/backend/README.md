@@ -263,17 +263,63 @@ idéntico con `_compartido/ceca.ts`. Tampoco es la `Descripcion` — enviando el
 formulario sin ese campo da el mismo error — ni los identificadores, porque la
 pantalla del banco muestra "ABAYPERFORMANCE" y el logo de la entidad.
 
-Falta confirmar con Abanca / Cecabank, en la consola del TPV:
-1. La **clave de cifrado** del comercio 250492774 (lo más probable).
-2. Si el comercio está configurado como `SHA2` o como `SHA2-1`.
-3. Comunicación on-line = SÍ, Respuesta requerida = SÍ y URL online =
-   `https://gqwacqkyvecuojkfgxiq.supabase.co/functions/v1/aviso-pago`.
+**Causa, encontrada el 23 dic 2026 en la consola del TPV**: Cecabank ha
+cambiado el sistema (Boletín de Seguridad 0525_001, avisado en la propia
+consola). Son dos cosas:
+
+1. **Clave de 8 → 32 caracteres.** La nueva está en la consola, en
+   Configuración, campo "Nueva clave de encriptación". La de 8 que teníamos
+   guardada ya no vale.
+2. **Firma SHA2 → HMAC.** La consola da como fecha límite el 31 de diciembre
+   de 2026.
+
+Las dos cosas están ya implementadas aquí (ver abajo). Lo único que falta es
+pegar la clave nueva en el secreto `CECA_CLAVE`.
 
 Para volver a encenderlo: descomentar los dos `<label class="opt">` de tarjeta
 y Bizum en `src/index.template.html` (busca "APAGADOS A PROPÓSITO"), quitarle
 el `checked` a la opción `centro`, devolver la tira a "Pago con tarjeta, Bizum
 o al recoger.", dejar `metodoElegido()` por defecto en `'tarjeta'` y revisar el
 apartado 4 de las condiciones en `src/paginas.py`.
+
+## Los dos algoritmos de firma
+
+`_compartido/ceca.ts` sabe firmar de las dos maneras, y se elige con el
+secreto `CECA_CIFRADO` sin tocar código:
+
+| `CECA_CIFRADO` | Qué hace | Clave que necesita |
+|---|---|---|
+| `SHA2` (por defecto) | SHA-256 de la cadena, en hexadecimal | la de 8 **o** la de 32 |
+| `HMAC` | la firma nueva del boletín, en base64 | solo la de 32 |
+
+El HMAC se calcula en tres pasos, tal y como lo describe el boletín:
+
+1. Se saca una clave distinta **para cada operación**: se descodifica la clave
+   del comercio de base64 y con ella se cifra el número de operación en
+   3DES-CBC, sin relleno, con vector inicial de ceros y los datos rellenos con
+   ceros hasta un múltiplo de 8.
+2. HMAC-SHA256 de la cadena de siempre con esa clave de operación.
+3. El resultado, en base64.
+
+El 3DES va por `node:crypto` (`createCipheriv("des-ede3-cbc", …)`), porque la
+criptografía del navegador no lo trae.
+
+**El aviso on-line sigue en SHA-256** aunque la petición vaya en HMAC. Lo dice
+el boletín expresamente: así la firma de ida no se puede reutilizar en la de
+vuelta. O sea que `avisoEsAutentico()` no cambia.
+
+Los ejemplos resueltos de la documentación oficial están en
+`_pruebas/ceca_test.ts` y se comprueban con:
+
+```
+deno test --allow-env _pruebas/ceca_test.ts
+```
+
+Orden para encenderlo cuando se tenga la clave nueva:
+
+1. Meter la clave de 32 en `CECA_CLAVE`.
+2. Dejar `CECA_CIFRADO` en `SHA2` y probar. Si cobra, ya está arreglado.
+3. Poner `CECA_CIFRADO=HMAC` y volver a probar, que es lo que exige el boletín.
 
 Cómo se comprueba si el TPV funciona, **sin pagar nada**: creas un pedido con
 `curl` contra `crear-pedido` (metodo `tarjeta`), coges el `action` y los

@@ -1,18 +1,39 @@
 // =====================================================================
-//  TPV Virtual de Cecabank — cálculo de firmas (manual 8.21)
+//  TPV Virtual de Cecabank — cálculo de firmas
+//  Manual de integración 8.21 + Boletín de Seguridad 0525_001.
 //
-//  Firma de la petición de compra (Cifrado = SHA2):
+//  La cadena a firmar es la misma para los dos algoritmos:
 //    clave + MerchantID + AcquirerBIN + TerminalID + Num_operacion +
 //    Importe + TipoMoneda + Exponente + Referencia + Cifrado +
 //    URL_OK + URL_NOK + Exencion_SCA + fechaTope
+//
+//  Lo que cambia es cómo se cifra:
+//
+//  · Cifrado = "SHA2"  (el de siempre)
+//      SHA-256 de esa cadena, en hexadecimal y en minúsculas.
+//      Vale con la clave vieja de 8 caracteres y con la nueva de 32.
+//
+//  · Cifrado = "HMAC"  (el nuevo, obligatorio según la consola)
+//      1. Se saca una clave distinta para cada operación: se descodifica
+//         la clave del comercio de base64 y con ella se cifra el número
+//         de operación en 3DES-CBC, sin relleno, con vector inicial de
+//         ceros y los datos rellenos con ceros hasta un múltiplo de 8.
+//      2. HMAC-SHA256 de la cadena con esa clave de operación.
+//      3. El resultado, en base64.
+//      Solo funciona con la clave nueva de 32 caracteres.
 //
 //  Firma del aviso on-line que manda Cecabank:
 //    clave + MerchantID + AcquirerBIN + TerminalID + Num_operacion +
 //    Importe + TipoMoneda + Exponente + Referencia
 //  (en el aviso, el Importe va relleno con ceros a la izquierda hasta 12)
+//  El aviso SIGUE usando SHA-256 aunque la petición vaya en HMAC: lo dice
+//  el boletín, y es a propósito, para que la firma de ida no se pueda
+//  reutilizar en la de vuelta.
 //
-//  SHA-256, resultado en hexadecimal en minúsculas.
+//  Los dos ejemplos resueltos del boletín se reproducen exactos con este
+//  código; hay una prueba que lo comprueba en _pruebas/ceca_test.ts.
 // =====================================================================
+import { createCipheriv } from "node:crypto";
 
 export const ENTORNOS = {
   pruebas:    "https://tpv.ceca.es/tpvweb/tpv/compra.action",
@@ -21,11 +42,63 @@ export const ENTORNOS = {
 
 export type Entorno = keyof typeof ENTORNOS;
 
+/** Algoritmo de firma de la petición. El aviso on-line siempre es SHA2. */
+export type Cifrado = "SHA2" | "HMAC";
+
+export function esCifrado(v: unknown): v is Cifrado {
+  return v === "SHA2" || v === "HMAC";
+}
+
 export interface Comercio {
   clave: string;        // clave de cifrado — SOLO como secreto del servidor
   merchantId: string;   // 9
   acquirerBin: string;  // 10
   terminalId: string;   // 8
+}
+
+const bytes = (t: string) => new TextEncoder().encode(t);
+
+/**
+ * Clave de firma de una operación: la clave del comercio, descodificada de
+ * base64, cifrando el número de operación en 3DES-CBC sin relleno, con
+ * vector inicial de ceros. Los datos se rellenan con ceros hasta un
+ * múltiplo de 8, que es lo que pide el cifrado por bloques.
+ */
+function claveDeOperacion(claveComercio: string, numOperacion: string): Uint8Array {
+  const clave = Uint8Array.from(atob(claveComercio), (c) => c.charCodeAt(0));
+  const datos = bytes(numOperacion);
+  const faltan = (8 - (datos.length % 8)) % 8;
+  const bloque = new Uint8Array(datos.length + faltan);
+  bloque.set(datos);
+
+  const cifrador = createCipheriv("des-ede3-cbc", clave, new Uint8Array(8));
+  cifrador.setAutoPadding(false);
+  const a = cifrador.update(bloque);
+  const b = cifrador.final();
+  const salida = new Uint8Array(a.length + b.length);
+  salida.set(a, 0);
+  salida.set(b, a.length);
+  return salida;
+}
+
+/** Firma HMAC-SHA256 de la cadena, en base64. */
+export async function firmaHmac(
+  claveComercio: string,
+  cadena: string,
+  numOperacion: string,
+): Promise<string> {
+  //  Las copias son para que el buffer sea un ArrayBuffer normal, que es lo
+  //  único que acepta crypto.subtle (no vale uno compartido).
+  const material = new Uint8Array(claveDeOperacion(claveComercio, numOperacion)).buffer;
+  const clave = await crypto.subtle.importKey(
+    "raw",
+    material,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const hash = await crypto.subtle.sign("HMAC", clave, new Uint8Array(bytes(cadena)).buffer);
+  return btoa(String.fromCharCode(...new Uint8Array(hash)));
 }
 
 export async function sha256hex(cadena: string): Promise<string> {
@@ -44,6 +117,7 @@ export interface Compra {
   descripcion?: string;
   idioma?: string;         // 1 = español, 4 = gallego
   bizum?: boolean;         // va directo a Bizum sin pasar por la pantalla de tarjeta
+  cifrado?: Cifrado;       // por defecto SHA2
 }
 
 /** Devuelve el ACTION y los campos ocultos del formulario que hay que enviar al TPV. */
@@ -55,7 +129,7 @@ export async function formularioCompra(
   const importe = String(Math.round(compra.importeCent));
   const tipoMoneda = "978";
   const exponente = "2";
-  const cifrado = "SHA2";
+  const cifrado: Cifrado = compra.cifrado ?? "SHA2";
   const referencia = "";
   const exencionSca = "";
   const fechaTope = "";
@@ -65,6 +139,10 @@ export async function formularioCompra(
     compra.numOperacion + importe + tipoMoneda + exponente +
     referencia + cifrado + compra.urlOk + compra.urlNok +
     exencionSca + fechaTope;
+
+  const firma = cifrado === "HMAC"
+    ? await firmaHmac(c.clave, cadena, compra.numOperacion)
+    : await sha256hex(cadena);
 
   const campos: Record<string, string> = {
     MerchantID: c.merchantId,
@@ -79,7 +157,7 @@ export async function formularioCompra(
     Pago_soportado: "SSL",
     Cifrado: cifrado,
     Idioma: compra.idioma ?? "1",
-    Firma: await sha256hex(cadena),
+    Firma: firma,
   };
   if (compra.descripcion) campos.Descripcion = soloAscii(compra.descripcion).slice(0, 200);
   if (compra.bizum) campos.inicioBizum = "1";

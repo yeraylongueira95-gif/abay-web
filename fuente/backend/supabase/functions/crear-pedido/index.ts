@@ -8,7 +8,7 @@
 //  apunta en el acto como "reservado" y se avisa por email al centro.
 // =====================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { formularioCompra, nuevaReferencia, type Comercio, type Entorno } from "../_compartido/ceca.ts";
+import { esCifrado, formularioCompra, nuevaReferencia, type Cifrado, type Comercio, type Entorno } from "../_compartido/ceca.ts";
 import { avisarPorEmailEnSegundoPlano } from "../_compartido/email.ts";
 
 const ORIGENES = [
@@ -56,6 +56,11 @@ Deno.serve(async (req) => {
     terminalId:  Deno.env.get("CECA_TERMINAL_ID") ?? "",
   };
   const entorno = (Deno.env.get("CECA_ENTORNO") ?? "pruebas") as Entorno;
+  //  SHA2 es el algoritmo de siempre; HMAC el que pide el boletín de
+  //  seguridad de Cecabank y que solo funciona con la clave de 32
+  //  caracteres. Se cambia con el secreto CECA_CIFRADO, sin tocar código.
+  const cifradoEnv = Deno.env.get("CECA_CIFRADO");
+  const cifrado: Cifrado = esCifrado(cifradoEnv) ? cifradoEnv : "SHA2";
   const web = Deno.env.get("WEB_URL") ?? "https://abayperformance.com";
 
   if (!comercio.clave || !comercio.merchantId || !comercio.acquirerBin || !comercio.terminalId) {
@@ -238,6 +243,7 @@ Deno.serve(async (req) => {
     urlNok: `${web}/pedido/error/`,
     descripcion: `ABAY ${ref}: ${resumen}`,
     bizum: metodo === "bizum",
+    cifrado,
   });
 
   return json({ ok: true, ref, total_cent: total, envio_cent: envioCent, action, campos }, 200, cab);
