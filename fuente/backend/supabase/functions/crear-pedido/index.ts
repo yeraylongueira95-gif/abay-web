@@ -236,15 +236,25 @@ Deno.serve(async (req) => {
 
   // ---------- formulario firmado ----------
   const resumen = lineas.map((l) => `${l.unidades}x ${l.nombre}${l.talla !== "U" ? " " + l.talla : ""}`).join(", ");
-  const { action, campos } = await formularioCompra(comercio, entorno, {
-    numOperacion: ref,
-    importeCent: total,
-    urlOk: `${web}/pedido/gracias/`,
-    urlNok: `${web}/pedido/error/`,
-    descripcion: `ABAY ${ref}: ${resumen}`,
-    bizum: metodo === "bizum",
-    cifrado,
-  });
+  //  Si la firma no se puede calcular (clave mal puesta, algoritmo que el
+  //  servidor no soporta...) hay que decirlo claro, no devolver un 500 mudo.
+  let firmado;
+  try {
+    firmado = await formularioCompra(comercio, entorno, {
+      numOperacion: ref,
+      importeCent: total,
+      urlOk: `${web}/pedido/gracias/`,
+      urlNok: `${web}/pedido/error/`,
+      descripcion: `ABAY ${ref}: ${resumen}`,
+      bizum: metodo === "bizum",
+      cifrado,
+    });
+  } catch (e) {
+    const motivo = e instanceof Error ? e.message : String(e);
+    console.error(`no se pudo firmar el pedido ${ref} con cifrado ${cifrado}: ${motivo}`);
+    return json({ error: "No se pudo conectar con el banco.", motivo }, 500, cab);
+  }
+  const { action, campos } = firmado;
 
   return json({ ok: true, ref, total_cent: total, envio_cent: envioCent, action, campos }, 200, cab);
 });

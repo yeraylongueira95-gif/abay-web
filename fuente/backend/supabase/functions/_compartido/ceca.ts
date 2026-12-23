@@ -59,13 +59,48 @@ export interface Comercio {
 const bytes = (t: string) => new TextEncoder().encode(t);
 
 /**
+ * Describe la pinta de la clave SIN enseñarla, para poder decir qué está mal
+ * cuando alguien pega en el secreto algo que no es solo la clave.
+ */
+function describirClave(v: string): string {
+  const partes = [`tiene ${v.length} caracteres`];
+  if (v !== v.trim()) partes.push("le sobran espacios al principio o al final");
+  if (/\r|\n/.test(v)) partes.push("lleva saltos de línea");
+  if (/\s/.test(v.trim())) partes.push("lleva espacios por dentro");
+  if (/[:=]/.test(v)) partes.push("lleva dos puntos o un igual, como si fuera 'etiqueta: valor'");
+  const limpia = v.replace(/[^A-Za-z0-9+/=]/g, "");
+  if (limpia.length !== v.length) {
+    partes.push(`quitando lo que no es base64 quedarían ${limpia.length}`);
+  }
+  return partes.join("; ");
+}
+
+/**
  * Clave de firma de una operación: la clave del comercio, descodificada de
  * base64, cifrando el número de operación en 3DES-CBC sin relleno, con
  * vector inicial de ceros. Los datos se rellenan con ceros hasta un
  * múltiplo de 8, que es lo que pide el cifrado por bloques.
  */
 function claveDeOperacion(claveComercio: string, numOperacion: string): Uint8Array {
-  const clave = Uint8Array.from(atob(claveComercio), (c) => c.charCodeAt(0));
+  //  Los errores de aquí dicen qué falla pero nunca enseñan la clave: si se
+  //  cuela en un log, cualquiera que lo lea podría firmar cobros falsos.
+  let clave: Uint8Array;
+  try {
+    clave = Uint8Array.from(atob(claveComercio), (c) => c.charCodeAt(0));
+  } catch {
+    throw new Error(
+      `CECA_CLAVE no vale para HMAC: ${describirClave(claveComercio)}. ` +
+        "Hace falta la clave nueva de 32 caracteres de la consola, sola.",
+    );
+  }
+  if (clave.length !== 24) {
+    throw new Error(
+      `CECA_CLAVE descodifica a ${clave.length} bytes y el 3DES necesita 24 ` +
+        `(${describirClave(claveComercio)}). ` +
+        "Revisa que sea la clave nueva de 32 caracteres, entera y sin espacios.",
+    );
+  }
+
   const datos = bytes(numOperacion);
   const faltan = (8 - (datos.length % 8)) % 8;
   const bloque = new Uint8Array(datos.length + faltan);
