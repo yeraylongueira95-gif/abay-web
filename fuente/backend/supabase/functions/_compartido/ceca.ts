@@ -81,7 +81,7 @@ export async function formularioCompra(
     Idioma: compra.idioma ?? "1",
     Firma: await sha256hex(cadena),
   };
-  if (compra.descripcion) campos.Descripcion = compra.descripcion.slice(0, 200);
+  if (compra.descripcion) campos.Descripcion = soloAscii(compra.descripcion).slice(0, 200);
   if (compra.bizum) campos.inicioBizum = "1";
 
   return { action: ENTORNOS[entorno], campos };
@@ -118,6 +118,25 @@ function iguales(a: string, b: string): boolean {
   let dif = 0;
   for (let i = 0; i < a.length; i++) dif |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return dif === 0;
+}
+
+/**
+ * El TPV lee el formulario como ISO-8859-1, no como UTF-8: en sus avisos la
+ * descripción sale como "Funcional Â· 1 sesiÃ³n". Como la descripción es solo
+ * para que el comercio se entere de qué se ha vendido, se manda en ASCII puro:
+ * se quitan las tildes y se cambian los símbolos raros por algo equivalente.
+ */
+export function soloAscii(t: string): string {
+  return t
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")   // tildes fuera
+    .replace(/[·•]/g, "-")
+    .replace(/[“”«»]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[–—]/g, "-")
+    .replace(/€/g, " EUR")
+    .replace(/[^\x20-\x7E]/g, "")                      // lo que quede, fuera
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** Referencia del pedido: única, corta y sin caracteres raros (el TPV los prohíbe). */
