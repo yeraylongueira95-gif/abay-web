@@ -10,7 +10,7 @@ Navegador                Supabase                     Cecabank
 ---------                --------                     --------
 carrito  ── POST ──▶ crear-pedido
                      (precio y stock de la BBDD,
-                      firma SHA-256)
+                      firma HMAC)
          ◀── formulario firmado ──┘
    │
    └── POST ───────────────────────────────────────▶ pantalla de pago
@@ -30,7 +30,8 @@ cliente a la web: la URL_OK solo se llama si el cliente pulsa ACEPTAR.
 | Archivo | Para qué |
 |---|---|
 | `supabase/migrations/20261105120000_tienda.sql` | tablas, stock, función `confirmar_pedido` y datos de salida |
-| `supabase/functions/_compartido/ceca.ts` | firmas SHA-256 del TPV (manual 8.21) |
+| `supabase/functions/_compartido/ceca.ts` | firmas del TPV: HMAC para cobrar y SHA-256 para el aviso |
+| `supabase/functions/_compartido/email.ts` | los dos emails de cada pedido: al centro y al cliente |
 | `supabase/functions/crear-pedido/index.ts` | valida el carrito, guarda el pedido y firma el formulario |
 | `supabase/functions/aviso-pago/index.ts` | recibe el aviso de Cecabank y marca el pedido pagado |
 | `prueba-firma.mjs` | comprueba el algoritmo contra el ejemplo del manual |
@@ -48,16 +49,9 @@ Ya hecho, no hay que repetirlo:
   raíz de *Web ABAY* (fuera del repositorio). **Pásala al gestor de contraseñas
   y borra el archivo.**
 
-Lo que falta, en un comando:
-
-```bash
-cd ~/Desktop/"Web ABAY" && bash src/backend/claves-tpv.sh
-```
-
-Pide las cuatro claves del TPV, las guarda como secretos en Supabase, prueba
-que la firma sale bien, enciende el carrito en la web y la publica. Mientras no
-se lance, la web sigue pidiendo por WhatsApp: no hay nada roto de cara al
-público.
+La tienda está abierta desde diciembre de 2026, con tarjeta, Bizum y pago al
+recoger, y los secretos del TPV y del correo están puestos. Lo que sigue solo
+hace falta para montarla de cero o cambiar las claves.
 
 ---
 
@@ -101,7 +95,8 @@ meten ahí directamente, no se mandan por chat ni se escriben en ningún archivo
 
 | Secreto | De dónde sale |
 |---|---|
-| `CECA_CLAVE` | consola del TPV: clave de cifrado (una para pruebas y otra para producción) |
+| `CECA_CLAVE` | consola del TPV: clave de cifrado de 32 caracteres (una para pruebas y otra para producción) |
+| `CECA_CIFRADO` | `HMAC`. Si falta, se firma en SHA2, que el banco retira el 31 dic 2026 |
 | `CECA_MERCHANT_ID` | alta del TPV (9 caracteres) |
 | `CECA_ACQUIRER_BIN` | alta del TPV (10 caracteres) |
 | `CECA_TERMINAL_ID` | alta del TPV (8 caracteres) |
@@ -251,36 +246,22 @@ propia, anulándola después desde la consola.
 Se hacen desde la consola del TPV con la **Referencia** que guarda
 `tienda_pedido.ceca_referencia`. No hace falta tocar código.
 
-## Tarjeta y Bizum, apagados (23 dic 2026)
+## Si el banco dice "ERROR AL CALCULAR FIRMA"
 
-El TPV de Cecabank responde **"ERROR AL CALCULAR FIRMA"** a la petición de
-compra, antes de pedir los datos de la tarjeta. Nadie puede pagar con tarjeta
-ni con Bizum, así que en el carrito solo se ofrece **al recoger**.
+Pasó en diciembre de 2026 y dejó la tienda sin tarjeta ni Bizum hasta el 23.
+Cecabank había cambiado el sistema (Boletín de Seguridad 0525_001):
 
-El código del banco está entero y verificado contra el manual oficial 8.21
-(apartado 5, opción `Cifrado=SHA2`): el ejemplo resuelto del manual sale
-idéntico con `_compartido/ceca.ts`. Tampoco es la `Descripcion` — enviando el
-formulario sin ese campo da el mismo error — ni los identificadores, porque la
-pantalla del banco muestra "ABAYPERFORMANCE" y el logo de la entidad.
+1. **Clave de 8 → 32 caracteres.** Está en la consola del TPV, en
+   Configuración, campo "Nueva clave de encriptación". La de 8 ya no vale.
+2. **Firma SHA2 → HMAC**, con fecha límite el 31 de diciembre de 2026.
 
-**Causa, encontrada el 23 dic 2026 en la consola del TPV**: Cecabank ha
-cambiado el sistema (Boletín de Seguridad 0525_001, avisado en la propia
-consola). Son dos cosas:
+Las dos cosas están hechas. Comprobado el 24 dic 2026 contra el TPV de
+producción: la petición sale con `Cifrado=HMAC` y el banco muestra la pantalla
+de pago con tarjeta, Bizum y Google Pay.
 
-1. **Clave de 8 → 32 caracteres.** La nueva está en la consola, en
-   Configuración, campo "Nueva clave de encriptación". La de 8 que teníamos
-   guardada ya no vale.
-2. **Firma SHA2 → HMAC.** La consola da como fecha límite el 31 de diciembre
-   de 2026.
-
-Las dos cosas están ya implementadas aquí (ver abajo). Lo único que falta es
-pegar la clave nueva en el secreto `CECA_CLAVE`.
-
-Para volver a encenderlo: descomentar los dos `<label class="opt">` de tarjeta
-y Bizum en `src/index.template.html` (busca "APAGADOS A PROPÓSITO"), quitarle
-el `checked` a la opción `centro`, devolver la tira a "Pago con tarjeta, Bizum
-o al recoger.", dejar `metodoElegido()` por defecto en `'tarjeta'` y revisar el
-apartado 4 de las condiciones en `src/paginas.py`.
+Si vuelve a salir ese error, mira primero si hay avisos en la consola del TPV y
+después `CECA_CLAVE` y `CECA_CIFRADO`. Si la clave está mal puesta,
+`crear-pedido` dice qué le pasa sin enseñarla.
 
 ## Los dos algoritmos de firma
 
@@ -289,8 +270,8 @@ secreto `CECA_CIFRADO` sin tocar código:
 
 | `CECA_CIFRADO` | Qué hace | Clave que necesita |
 |---|---|---|
-| `SHA2` (por defecto) | SHA-256 de la cadena, en hexadecimal | la de 8 **o** la de 32 |
-| `HMAC` | la firma nueva del boletín, en base64 | solo la de 32 |
+| `HMAC` (**el que se usa**) | la firma nueva del boletín, en base64 | solo la de 32 |
+| `SHA2` (si falta el secreto) | la firma antigua: SHA-256 de la cadena, en hexadecimal | la de 8 **o** la de 32 |
 
 El HMAC se calcula en tres pasos, tal y como lo describe el boletín:
 
@@ -301,8 +282,8 @@ El HMAC se calcula en tres pasos, tal y como lo describe el boletín:
 2. HMAC-SHA256 de la cadena de siempre con esa clave de operación.
 3. El resultado, en base64.
 
-El 3DES va por `node:crypto` (`createCipheriv("des-ede3-cbc", …)`), porque la
-criptografía del navegador no lo trae.
+El 3DES va con `node-forge`: el runtime de Supabase no trae ese cifrado en
+`node:crypto`, aunque el Deno de escritorio sí.
 
 **El aviso on-line sigue en SHA-256** aunque la petición vaya en HMAC. Lo dice
 el boletín expresamente: así la firma de ida no se puede reutilizar en la de
@@ -315,12 +296,6 @@ Los ejemplos resueltos de la documentación oficial están en
 deno test --allow-env _pruebas/ceca_test.ts
 ```
 
-Orden para encenderlo cuando se tenga la clave nueva:
-
-1. Meter la clave de 32 en `CECA_CLAVE`.
-2. Dejar `CECA_CIFRADO` en `SHA2` y probar. Si cobra, ya está arreglado.
-3. Poner `CECA_CIFRADO=HMAC` y volver a probar, que es lo que exige el boletín.
-
 Cómo se comprueba si el TPV funciona, **sin pagar nada**: creas un pedido con
 `curl` contra `crear-pedido` (metodo `tarjeta`), coges el `action` y los
 `campos` que devuelve, los metes en un formulario HTML que se autoenvía, lo
@@ -328,43 +303,45 @@ sirves en `localhost` y lo abres en un navegador de verdad (la pasarela tiene
 protección antibots y con `curl` solo se recibe el cargador de JavaScript). El
 pedido queda en `pendiente` y no se cobra nada.
 
-## El email de aviso
+## Los emails de cada pedido
 
-Cada pedido avisa por email a ABAY desde `_compartido/email.ts`, que usan las
-dos funciones: `aviso-pago` cuando el banco confirma un cobro y `crear-pedido`
-cuando el pedido se paga al recoger. Se manda con
-`avisarPorEmailEnSegundoPlano()`, que envuelve el envío en
+Cada pedido manda dos correos desde `_compartido/email.ts`:
+
+1. **Al centro**, para prepararlo: lo comprado, los datos del cliente y el
+   código de las tarjetas regalo. Al responder, se escribe al cliente.
+2. **Al cliente**, la confirmación con la que se formaliza el contrato según el
+   apartado 3 de las condiciones. No lleva el código de las tarjetas regalo a
+   propósito: se entrega en mano, escrito en la tarjeta. Si responde, le llega
+   al centro.
+
+Los lanza `aviso-pago` cuando el banco confirma un cobro y `crear-pedido` cuando
+se paga al recoger. Van por separado: si el email del cliente está mal escrito,
+el aviso al centro ya ha salido.
+
+Se mandan con `avisarPorEmailEnSegundoPlano()`, que envuelve el envío en
 `EdgeRuntime.waitUntil()`: sin eso Supabase puede cortar la función en cuanto
-devuelve la respuesta y el email no llegaría nunca.
+devuelve la respuesta y los correos no llegarían nunca.
 
-Hace falta el proveedor **Resend** (plan gratuito) y tres secretos:
+Usan el proveedor **Resend** (plan gratuito) y tres secretos, ya puestos:
 
-| Secreto | Valor | Estado |
-|---|---|---|
-| `EMAIL_AVISOS` | `abay@abay.es` (varias direcciones separadas por coma) | puesto |
-| `EMAIL_REMITE` | `ABAY Performance Center <onboarding@resend.dev>` | puesto |
-| `RESEND_API_KEY` | la clave de la cuenta de Resend | **falta** |
+| Secreto | Valor |
+|---|---|
+| `EMAIL_AVISOS` | `abay@abay.es` (admite varias direcciones separadas por coma) |
+| `EMAIL_REMITE` | `ABAY Performance Center <pedidos@abayperformance.com>` |
+| `RESEND_API_KEY` | la clave de la cuenta de Resend |
 
 Si falta cualquiera de los tres, no se manda nada y el pedido se guarda igual:
 nunca se pierde una venta por culpa del email.
 
-**Cuidado con `onboarding@resend.dev`**: es el remitente de pruebas de Resend y
-solo entrega al email con el que se registró la cuenta. Sirve para empezar sin
-tocar DNS, pero solo llega a esa dirección; a cualquier otra, Resend devuelve
-403. Para mandar a varias direcciones (p. ej. también a Alex) hay que verificar
-`abayperformance.com` en resend.com/domains, añadir los registros DNS que
-indique y cambiar `EMAIL_REMITE` a algo como
-`ABAY Performance Center <tienda@abayperformance.com>`.
+El dominio `abayperformance.com` está verificado en Resend desde el 24 dic 2026.
+Depende de los registros DNS `resend._domainkey` y `send`: si se borran, los
+correos dejan de llegar.
 
-Si Resend rechaza un envío, queda en los logs de la función como
-`Resend rechazó el aviso de <REF>: <código> <respuesta>`.
+Cada envío queda en los logs de la función con el id de Resend, para buscarlo en
+su panel. Los rechazos salen como
+`Resend rechazó el aviso de <REF>: <código> <respuesta>`, o `la confirmación` si
+era el del cliente.
 
-El texto del aviso se puede probar sin mandar nada ni tocar la base de datos:
-se importa `avisarPorEmail` en un script de Deno, se suplanta `globalThis.fetch`
-y se le pasa un cliente falso.
-
-**Pendiente:** el comprador no recibe ningún email, y el apartado 3 de las
-condiciones dice que el contrato se formaliza con el email de confirmación del
-pedido. Hay que mandarle también a él su confirmación (y, si ha comprado un bono
-regalo, su código). Eso exige verificar el dominio antes, porque
-`onboarding@resend.dev` no puede escribir a clientes.
+El texto se puede probar sin mandar nada ni tocar la base de datos: se importa
+`avisarPorEmail` en un script de Deno, se suplanta `globalThis.fetch` y se le
+pasa un cliente falso.
