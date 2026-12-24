@@ -95,7 +95,10 @@ export async function avisarPorEmail(db: SupabaseClient, ref: string) {
     console.error(`Resend rechazó el aviso de ${ref}: ${res.status} ${await res.text()}`);
     return;
   }
-  console.log(`aviso de ${ref} enviado a ${para.length} dirección(es)`);
+  //  El id que devuelve Resend es lo que permite buscar ese envío en su
+  //  panel si algún día un aviso no aparece en el buzón.
+  const datos = await res.json().catch(() => null) as { id?: string } | null;
+  console.log(`aviso de ${ref} enviado a ${para.length} dirección(es), id ${datos?.id ?? "sin id"}`);
 }
 
 // ---------------------------------------------------------------------
